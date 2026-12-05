@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Frames on the sidecar's stdio.
 
 Each frame is a 4-byte big-endian payload length, one kind byte, then the payload:

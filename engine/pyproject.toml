@@ -1,10 +1,12 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 [project]
 name = "vortice-ui-engine"
 version = "0.1.0"
 description = "The vortice desktop app's engine: vortice's API over the sidecar's stdio"
+license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
-dependencies = ["vortice", "pydantic>=2.7"]
+# tob (tob-conversor) reads Campbell TOB1/TOB2/TOB3 binaries; always installed.
+dependencies = ["vortice", "tob", "pydantic>=2.7"]
 
 [project.scripts]
 vortice-ui-engine = "vortice_ui_engine.__main__:main"
@@ -18,6 +20,7 @@ build-backend = "hatchling.build"
 
 [tool.uv.sources]
 vortice = { path = "../../vortice", editable = true }
+tob = { path = "../../tob-conversor/tob_conversor_py", editable = true }
 
 [tool.ruff]
 line-length = 100

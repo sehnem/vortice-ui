@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The engine's methods, called through the Tauri shell. Types mirror the engine's
 // pydantic models (generated from their JSON Schema from M1 on).
 import { invoke } from "@tauri-apps/api/core";

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Every visible string comes from a catalog, so languages are added without touching
 // the screens.
 import en from "./locales/en.json";

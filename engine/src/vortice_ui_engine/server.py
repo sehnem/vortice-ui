@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The JSON-RPC 2.0 loop: read a request frame, call its method, write the response."""
 
 from __future__ import annotations

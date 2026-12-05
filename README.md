@@ -4,7 +4,7 @@ The desktop app for [vortice](https://github.com/sehnem/vortice): describe an
 eddy-covariance station, process it, and understand the results, without writing
 TOML and without hiding what the TOML says.
 
-Proprietary; see [LICENSE](LICENSE).
+Licensed under AGPL-3.0-or-later; see [LICENSE](LICENSE).
 
 **Status:** milestone M0 (skeleton): the Tauri shell, the webview and the engine
 sidecar start and shake hands.
@@ -26,8 +26,10 @@ one kind byte `J` or `B`, the payload); see `engine/src/vortice_ui_engine/protoc
 
 You need Node 24+, a Rust toolchain, [uv](https://docs.astral.sh/uv/), the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system, and
-the vortice repository checked out next to this one (`../vortice`): the engine
-installs it from there, editable.
+the vortice and tob-conversor repositories checked out next to this one
+(`../vortice`, `../tob-conversor`): the engine installs vortice and tob from there,
+editable. tob is always installed, so Campbell TOB1/TOB2/TOB3 files open out of the
+box.
 
 ```bash
 make setup        # npm packages and the engine environment (builds vortice)

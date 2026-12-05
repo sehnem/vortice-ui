@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Run the engine on this process's stdio.
 
 The protocol owns file descriptor 1; anything else that writes to stdout (a library's

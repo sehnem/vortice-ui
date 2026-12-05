@@ -1,2 +1,2 @@
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: AGPL-3.0-or-later
 module.exports = { plugins: { "postcss-preset-mantine": {} } };

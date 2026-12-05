@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // jsdom lacks the media queries Mantine reads.
 Object.defineProperty(window, "matchMedia", {
   writable: true,

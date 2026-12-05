@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The engine's methods. Each takes a pydantic params model and returns a pydantic
 result model; together they are the contract the webview's types are generated from."""
 

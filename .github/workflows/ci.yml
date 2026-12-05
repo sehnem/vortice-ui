@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: CI
 
 on:
@@ -32,7 +32,8 @@ jobs:
 
   access:
     # The engine and the shell build against vortice, a private repository: CI reads
-    # it with the VORTICE_TOKEN secret (a fine-grained token, contents: read).
+    # it with the VORTICE_TOKEN secret (a fine-grained token, contents: read). tob
+    # (tob-conversor) is public and needs no token.
     name: vortice access
     runs-on: ubuntu-latest
     outputs:
@@ -61,10 +62,16 @@ jobs:
           repository: sehnem/vortice
           token: ${{ secrets.VORTICE_TOKEN }}
           path: vortice
+      - uses: actions/checkout@v7
+        with:
+          repository: sehnem/tob-conversor
+          path: tob-conversor
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: vortice
+          workspaces: |
+            vortice
+            tob-conversor/tob_conversor_py
       - uses: astral-sh/setup-uv@v10.4.2  # no floating major tags since v8
       - name: Environment
         working-directory: vortice-ui/engine
@@ -91,6 +98,10 @@ jobs:
           repository: sehnem/vortice
           token: ${{ secrets.VORTICE_TOKEN }}
           path: vortice
+      - uses: actions/checkout@v7
+        with:
+          repository: sehnem/tob-conversor
+          path: tob-conversor
       - name: System libraries
         run: |
           sudo apt-get update
@@ -103,6 +114,7 @@ jobs:
           workspaces: |
             vortice-ui/src-tauri
             vortice
+            tob-conversor/tob_conversor_py
       - uses: astral-sh/setup-uv@v10.4.2  # no floating major tags since v8
       - uses: actions/setup-node@v7
         with:

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 import io
 import json
 import subprocess
@@ -53,6 +53,7 @@ def test_a_truncated_or_unknown_frame_is_an_error(raw: bytes):
 def test_hello_reports_the_versions():
     (r,) = _serve(_request(1, "app.hello"))
     assert r["id"] == 1 and r["result"]["vortice"] == vortice.__version__
+    assert r["result"]["tob"], "tob is a dependency: TOB binaries always open"
 
 
 def test_errors_keep_the_loop_going():

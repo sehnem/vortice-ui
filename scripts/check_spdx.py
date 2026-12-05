@@ -1,10 +1,10 @@
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Every source file states its license in its first lines."""
 
 import sys
 from pathlib import Path
 
-TAG = "SPDX-License-Identifier: LicenseRef-Proprietary"
+TAG = "SPDX-License-Identifier: AGPL-3.0-or-later"
 SUFFIXES = {".py", ".rs", ".ts", ".tsx", ".toml", ".yml", ".yaml", ".cjs"}
 
 

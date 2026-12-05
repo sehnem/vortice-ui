@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The desktop shell: one window, one engine sidecar, and the command that carries
 //! the webview's calls to it.
 

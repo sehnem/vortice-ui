@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The engine sidecar: a Python process speaking JSON-RPC 2.0 in length-prefixed
 //! frames on its stdio (see the engine's `protocol` module for the frame layout).
 //!
