@@ -1,0 +1,47 @@
+# vortice-ui
+
+The desktop app for [vortice](https://github.com/sehnem/vortice): describe an
+eddy-covariance station, process it, and understand the results, without writing
+TOML and without hiding what the TOML says.
+
+Proprietary; see [LICENSE](LICENSE).
+
+**Status:** milestone M0 (skeleton): the Tauri shell, the webview and the engine
+sidecar start and shake hands.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/` | the webview: React, TypeScript, Mantine |
+| `src-tauri/` | the desktop shell (Tauri v2, Rust): window, engine sidecar, commands |
+| `engine/` | the engine (Python): vortice's API as JSON-RPC methods on the sidecar's stdio |
+| `scripts/` | repository checks |
+| `brand/` | the icon source (`npx tauri icon brand/icon.png -o src-tauri/icons`) |
+
+The engine speaks JSON-RPC 2.0 in length-prefixed frames (4-byte big-endian length,
+one kind byte `J` or `B`, the payload); see `engine/src/vortice_ui_engine/protocol.py`.
+
+## Develop
+
+You need Node 24+, a Rust toolchain, [uv](https://docs.astral.sh/uv/), the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system, and
+the vortice repository checked out next to this one (`../vortice`): the engine
+installs it from there, editable.
+
+```bash
+make setup        # npm packages and the engine environment (builds vortice)
+make dev          # the app with hot reload
+make check        # everything CI runs, except the installers
+make fmt          # format Python, TypeScript and Rust
+pre-commit install
+```
+
+`VORTICE_UI_ENGINE` overrides how the shell starts the engine: a JSON array of the
+program and its arguments.
+
+CI reads the private vortice repository with the `VORTICE_TOKEN` secret (a
+fine-grained token with read access to its contents); without it, the engine and
+shell jobs are skipped with a warning.
+
+Plans live in `plans/`, kept locally and not versioned.

@@ -1,0 +1,23 @@
+# Plans are kept locally, not versioned.
+plans/
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Webview
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Rust / Tauri
+target/
+src-tauri/gen/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

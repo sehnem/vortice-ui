@@ -1,0 +1,12 @@
+{
+  "app.name": "vortice",
+  "start.title": "Eddy-covariance processing",
+  "start.newProject": "New project",
+  "start.openProject": "Open project",
+  "start.tools": "Tools",
+  "start.comingWith": "Available with milestone {milestone}",
+  "engine.starting": "Starting the engine…",
+  "engine.failed": "The engine did not start",
+  "engine.versions": "Engine {engine} · vortice {vortice} · tob {tob} · Python {python}",
+  "engine.noTob": "not installed"
+}

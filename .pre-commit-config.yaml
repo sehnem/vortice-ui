@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-format
+        files: ^(engine|scripts)/
+      - id: ruff-check
+        files: ^(engine|scripts)/
+  - repo: local
+    hooks:
+      - id: spdx
+        name: license header
+        entry: python3 scripts/check_spdx.py
+        language: system
+        types: [text]
+        exclude: ^(src-tauri/(gen|icons)/|package-lock\.json)
+      - id: biome
+        name: biome
+        entry: npx biome check --no-errors-on-unmatched --files-ignore-unknown=true
+        language: system
+        files: \.(ts|tsx|json)$
+        exclude: ^(engine|src-tauri)/
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: bash -c 'cd src-tauri && cargo fmt --check'
+        language: system
+        files: ^src-tauri/.*\.rs$
+        pass_filenames: false

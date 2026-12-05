@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+[project]
+name = "vortice-ui-engine"
+version = "0.1.0"
+description = "The vortice desktop app's engine: vortice's API over the sidecar's stdio"
+requires-python = ">=3.12"
+dependencies = ["vortice", "pydantic>=2.7"]
+
+[project.scripts]
+vortice-ui-engine = "vortice_ui_engine.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff==0.17.6", "ty==1.1.0"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+vortice = { path = "../../vortice", editable = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
