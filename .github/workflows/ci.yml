@@ -30,28 +30,10 @@ jobs:
       - run: npx vitest run
       - run: npx vite build
 
-  access:
-    # The engine and the shell build against vortice, a private repository: CI reads
-    # it with the VORTICE_TOKEN secret (a fine-grained token, contents: read). tob
-    # (tob-conversor) is public and needs no token.
-    name: vortice access
-    runs-on: ubuntu-latest
-    outputs:
-      ok: ${{ steps.token.outputs.ok }}
-    steps:
-      - id: token
-        env:
-          TOKEN: ${{ secrets.VORTICE_TOKEN }}
-        run: |
-          if [ -n "$TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::VORTICE_TOKEN is not set: the engine and shell jobs are skipped"
-          fi
-
+  # The engine and the shell build against vortice and tob, checked out next to this
+  # repository as the engine's path sources expect (../vortice, ../tob-conversor).
   engine:
     name: Engine (lint, types, tests)
-    needs: access
-    if: needs.access.outputs.ok == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -60,7 +42,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: sehnem/vortice
-          token: ${{ secrets.VORTICE_TOKEN }}
           path: vortice
       - uses: actions/checkout@v7
         with:
@@ -97,8 +78,6 @@ jobs:
 
   shell:
     name: Shell (fmt, clippy, tests with the engine)
-    needs: access
-    if: needs.access.outputs.ok == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -107,7 +86,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: sehnem/vortice
-          token: ${{ secrets.VORTICE_TOKEN }}
           path: vortice
       - uses: actions/checkout@v7
         with:

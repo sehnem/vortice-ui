@@ -49,8 +49,4 @@ stale).
 `VORTICE_UI_ENGINE` overrides how the shell starts the engine: a JSON array of the
 program and its arguments.
 
-CI reads the private vortice repository with the `VORTICE_TOKEN` secret (a
-fine-grained token with read access to its contents); without it, the engine and
-shell jobs are skipped with a warning.
-
 Plans live in `plans/`, kept locally and not versioned.
