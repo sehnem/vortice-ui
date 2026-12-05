@@ -11,14 +11,17 @@
     "test": "vitest run",
     "lint": "biome check .",
     "fmt": "biome check --write .",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "gen:contract": "node scripts/gen-contract.mjs"
   },
   "dependencies": {
     "@mantine/core": "9.9.0",
     "@mantine/hooks": "9.9.0",
     "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "uplot": "1.6.32"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -29,6 +32,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "jsdom": "31.0.1",
+    "json-schema-to-typescript": "16.0.0",
     "postcss": "8.5.34",
     "postcss-preset-mantine": "1.18.0",
     "typescript": "7.0.2",

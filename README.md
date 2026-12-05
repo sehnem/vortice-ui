@@ -6,8 +6,11 @@ TOML and without hiding what the TOML says.
 
 Licensed under AGPL-3.0-or-later; see [LICENSE](LICENSE).
 
-**Status:** milestone M0 (skeleton): the Tauri shell, the webview and the engine
-sidecar start and shake hands.
+**Status:** milestone M1 under way. The shell, the webview and the engine sidecar
+start and shake hands; **Tools → File inspector** opens any file vortice reads (TOA5,
+TOB1/2/3, CSV, GHG, Parquet) from a dialog or by drop, shows its format, records,
+span, sampling, columns with units and stated facts, and plots columns on a shared
+time axis (drag to zoom, double-click for the whole file). Projects come next.
 
 ## Layout
 
@@ -38,6 +41,10 @@ make check        # everything CI runs, except the installers
 make fmt          # format Python, TypeScript and Rust
 pre-commit install
 ```
+
+The webview's types for the engine's methods (`src/contract.ts`) are generated from
+the engine's models: `make contract` after changing them (CI fails when the file is
+stale).
 
 `VORTICE_UI_ENGINE` overrides how the shell starts the engine: a JSON array of the
 program and its arguments.

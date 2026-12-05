@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import json
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, BinaryIO
 
 from pydantic import ValidationError
 
+from . import files  # noqa: F401  (registers its methods)
 from .methods import METHODS
 from .protocol import JSON, ProtocolError, Writer, read_frame
 
@@ -47,26 +49,32 @@ def handle(msg: Any) -> dict[str, Any] | None:
     return {"jsonrpc": "2.0", "id": id_, "result": result.model_dump(mode="json")}
 
 
-def serve(inp: BinaryIO, out: BinaryIO) -> None:
-    """Answer requests until the input ends."""
+def serve(inp: BinaryIO, out: BinaryIO, workers: int = 8) -> None:
+    """Answer requests until the input ends. Requests run concurrently, so a slow one
+    (reading a large file) never holds up the others; responses carry their id."""
     writer = Writer(out)
-    while True:
-        try:
-            frame = read_frame(inp)
-        except ProtocolError as e:
-            writer.message(_error(None, PARSE_ERROR, str(e)))
-            return
-        if frame is None:
-            return
-        kind, payload = frame
-        if kind != JSON:
-            writer.message(_error(None, INVALID_REQUEST, "a binary frame without a request"))
-            continue
-        try:
-            msg = json.loads(payload)
-        except ValueError as e:
-            writer.message(_error(None, PARSE_ERROR, f"invalid JSON: {e}"))
-            continue
+
+    def answer(msg: Any) -> None:
         response = handle(msg)
         if response is not None:
             writer.message(response)
+
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="engine") as pool:
+        while True:
+            try:
+                frame = read_frame(inp)
+            except ProtocolError as e:
+                writer.message(_error(None, PARSE_ERROR, str(e)))
+                return
+            if frame is None:
+                return
+            kind, payload = frame
+            if kind != JSON:
+                writer.message(_error(None, INVALID_REQUEST, "a binary frame without a request"))
+                continue
+            try:
+                msg = json.loads(payload)
+            except ValueError as e:
+                writer.message(_error(None, PARSE_ERROR, f"invalid JSON: {e}"))
+                continue
+            pool.submit(answer, msg)

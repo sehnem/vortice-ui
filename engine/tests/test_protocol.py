@@ -91,3 +91,28 @@ def test_stdout_noise_never_reaches_the_protocol():
     (r,) = _responses(proc.stdout)
     assert r["result"]["engine"]
     assert b"noise from a library" in proc.stderr
+
+
+def test_requests_run_concurrently_and_answer_by_id():
+    """A slow call does not hold up a quick one sent after it."""
+    import threading
+
+    from vortice_ui_engine import methods as m
+
+    release = threading.Event()
+
+    def slow(_):
+        release.wait(5)
+        return m.Hello(engine="slow", vortice="", tob=None, python="")
+
+    def quick(_):
+        release.set()
+        return m.Hello(engine="quick", vortice="", tob=None, python="")
+
+    m.METHODS["t.slow"] = m.Method("t.slow", m.NoParams, m.Hello, slow)
+    m.METHODS["t.quick"] = m.Method("t.quick", m.NoParams, m.Hello, quick)
+    try:
+        a, b = _serve(_request(1, "t.slow") + _request(2, "t.quick"))
+    finally:
+        del m.METHODS["t.slow"], m.METHODS["t.quick"]
+    assert (a["id"], b["id"]) == (2, 1)  # the quick answer came first

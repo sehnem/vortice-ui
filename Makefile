@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-.PHONY: setup dev check engine-check web-check shell-check fmt
+.PHONY: setup dev check engine-check contract-check web-check shell-check fmt contract
 
 setup:  ## install the webview packages and the engine environment
 	npm ci
@@ -8,11 +8,17 @@ setup:  ## install the webview packages and the engine environment
 dev:  ## the app with hot reload (the engine starts through uv)
 	npx tauri dev
 
-check: engine-check web-check shell-check  ## everything CI runs, except the installers
+check: engine-check contract-check web-check shell-check  ## everything CI runs, except the installers
 
 engine-check:
 	cd engine && env -u VIRTUAL_ENV uv run ruff format --check . && env -u VIRTUAL_ENV uv run ruff check . \
 		&& env -u VIRTUAL_ENV uv run ty check src && env -u VIRTUAL_ENV uv run pytest
+
+contract:  ## regenerate src/contract.ts from the engine's models
+	npm run gen:contract
+
+contract-check: contract
+	git diff --exit-code src/contract.ts
 
 web-check:
 	npx biome check . && npx tsc -b && npx vitest run

@@ -24,6 +24,7 @@ async fn engine_call(
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             app.manage(Engine::start(engine::command()));
             Ok(())
