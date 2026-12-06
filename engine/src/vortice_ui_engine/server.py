@@ -10,8 +10,8 @@ from typing import Any, BinaryIO
 
 from pydantic import ValidationError
 
-from . import files  # noqa: F401  (registers its methods)
-from .methods import METHODS
+from . import files, jobs, project  # noqa: F401  (register their methods)
+from .methods import METHODS, set_sender
 from .protocol import JSON, ProtocolError, Writer, read_frame
 
 PARSE_ERROR = -32700
@@ -53,6 +53,7 @@ def serve(inp: BinaryIO, out: BinaryIO, workers: int = 8) -> None:
     """Answer requests until the input ends. Requests run concurrently, so a slow one
     (reading a large file) never holds up the others; responses carry their id."""
     writer = Writer(out)
+    set_sender(writer.message)
 
     def answer(msg: Any) -> None:
         response = handle(msg)

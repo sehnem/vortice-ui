@@ -2,9 +2,10 @@
 //! The engine sidecar: a Python process speaking JSON-RPC 2.0 in length-prefixed
 //! frames on its stdio (see the engine's `protocol` module for the frame layout).
 //!
-//! A reader thread routes each response to the call waiting for its id. Calls block,
-//! so commands run them on the blocking pool. When the engine is gone, every waiting
-//! call and every new one fails with the reason.
+//! A reader thread routes each response to the call waiting for its id and hands
+//! every notification (job progress, job results) to the `notify` callback. Calls
+//! block, so commands run them on the blocking pool. When the engine is gone, every
+//! waiting call and every new one fails with the reason.
 
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -21,12 +22,16 @@ const BINARY: u8 = b'B';
 
 type Reply = Result<Value, Value>;
 
+/// Receives each notification the engine sends: `{"method": ..., "params": ...}`.
+pub type Notify = Arc<dyn Fn(Value) + Send + Sync>;
+
 struct Inner {
     child: Mutex<Option<Child>>,
     stdin: Mutex<Option<ChildStdin>>,
     pending: Mutex<HashMap<u64, Sender<Reply>>>,
     gone: Mutex<Option<String>>,
     next_id: AtomicU64,
+    notify: Notify,
 }
 
 #[derive(Clone)]
@@ -78,13 +83,14 @@ fn read_frame(r: &mut impl Read) -> std::io::Result<Option<(u8, Vec<u8>)>> {
 }
 
 impl Engine {
-    pub fn start(cmd: Result<Command, String>) -> Engine {
+    pub fn start(cmd: Result<Command, String>, notify: Notify) -> Engine {
         let inner = Arc::new(Inner {
             child: Mutex::new(None),
             stdin: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
             gone: Mutex::new(None),
             next_id: AtomicU64::new(1),
+            notify,
         });
         let engine = Engine(inner.clone());
         let mut cmd = match cmd {
@@ -149,7 +155,10 @@ impl Engine {
 
     fn route(&self, msg: Value) {
         let Some(id) = msg.get("id").and_then(Value::as_u64) else {
-            return; // notifications (job events) are forwarded from M1 on
+            if msg.get("method").is_some() {
+                (self.0.notify)(msg);
+            }
+            return;
         };
         let reply = match msg.get("error") {
             Some(err) => Err(err.clone()),
@@ -214,9 +223,34 @@ mod tests {
         assert_eq!(read_frame(&mut r).unwrap(), None);
     }
 
+    fn quiet() -> Notify {
+        Arc::new(|_| {})
+    }
+
+    #[test]
+    fn notifications_reach_the_callback() {
+        let mut cmd = Command::new("python3");
+        cmd.args([
+            "-c",
+            "import sys, struct; b = b'{\"jsonrpc\":\"2.0\",\"method\":\"job.progress\",\"params\":{\"done\":1}}'; sys.stdout.buffer.write(struct.pack('>IB', len(b), 74) + b); sys.stdout.flush(); sys.stdin.buffer.read(1)",
+        ]);
+        let (tx, rx) = channel();
+        let tx = Mutex::new(tx);
+        let engine = Engine::start(
+            Ok(cmd),
+            Arc::new(move |v| {
+                let _ = tx.lock().unwrap().send(v);
+            }),
+        );
+        let got = rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        assert_eq!(got["method"], "job.progress");
+        assert_eq!(got["params"]["done"], 1);
+        engine.stop();
+    }
+
     #[test]
     fn a_missing_program_fails_every_call_with_the_reason() {
-        let engine = Engine::start(Ok(Command::new("/nonexistent/vortice-ui-engine")));
+        let engine = Engine::start(Ok(Command::new("/nonexistent/vortice-ui-engine")), quiet());
         let err = engine.call("app.hello", json!({})).unwrap_err();
         assert!(
             err.as_str().unwrap().contains("could not be started"),
@@ -228,14 +262,14 @@ mod tests {
     fn an_engine_that_exits_fails_the_waiting_call() {
         let mut cmd = Command::new("python3");
         cmd.args(["-c", "import sys; sys.stdin.buffer.read(1)"]);
-        let engine = Engine::start(Ok(cmd));
+        let engine = Engine::start(Ok(cmd), quiet());
         let err = engine.call("app.hello", json!({})).unwrap_err();
         assert!(err.as_str().unwrap().contains("exited"), "{err}");
     }
 
     #[test]
     fn a_start_error_is_the_reason_of_every_call() {
-        let engine = Engine::start(Err("VORTICE_UI_ENGINE is an empty array".into()));
+        let engine = Engine::start(Err("VORTICE_UI_ENGINE is an empty array".into()), quiet());
         let err = engine.call("app.hello", json!({})).unwrap_err();
         assert_eq!(err, "VORTICE_UI_ENGINE is an empty array");
     }
@@ -243,7 +277,7 @@ mod tests {
     /// The real engine through uv: the handshake the app makes at startup.
     #[test]
     fn hello_from_the_engine() {
-        let engine = Engine::start(command());
+        let engine = Engine::start(command(), quiet());
         let hello = engine.call("app.hello", json!({})).expect("hello");
         assert!(hello["vortice"].is_string(), "{hello}");
         let err = engine.call("no.such.method", json!({})).unwrap_err();

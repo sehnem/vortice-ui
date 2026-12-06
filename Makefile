@@ -17,8 +17,8 @@ engine-check:
 contract:  ## regenerate src/contract.ts from the engine's models
 	npm run gen:contract
 
-contract-check: contract
-	git diff --exit-code src/contract.ts
+contract-check:
+	node scripts/gen-contract.mjs --check
 
 web-check:
 	npx biome check . && npx tsc -b && npx vitest run

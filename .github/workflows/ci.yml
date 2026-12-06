@@ -73,8 +73,7 @@ jobs:
         working-directory: vortice-ui
         run: |
           npm ci
-          npm run gen:contract
-          git diff --exit-code src/contract.ts
+          node scripts/gen-contract.mjs --check
 
   shell:
     name: Shell (fmt, clippy, tests with the engine)

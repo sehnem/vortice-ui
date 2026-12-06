@@ -6,11 +6,18 @@ TOML and without hiding what the TOML says.
 
 Licensed under AGPL-3.0-or-later; see [LICENSE](LICENSE).
 
-**Status:** milestone M1 under way. The shell, the webview and the engine sidecar
-start and shake hands; **Tools → File inspector** opens any file vortice reads (TOA5,
-TOB1/2/3, CSV, GHG, Parquet) from a dialog or by drop, shows its format, records,
-span, sampling, columns with units and stated facts, and plots columns on a shared
-time axis (drag to zoom, double-click for the whole file). Projects come next.
+**Status:** milestone M1 under way.
+
+- **Projects:** *New project* makes a project folder (layout, a station drafted from
+  data files or folders with a TODO for every value they do not state, a default
+  processing config); *Open project* opens one; recent projects are listed.
+- **Data:** each stream with its files, records, span, coverage strip, column layout
+  and step changes, overlaps, unreadable files and sources missing on this machine,
+  from a file index (`.vortice-ui/index.parquet`) read once and refreshed only for
+  files whose size or mtime changed; any file opens in the viewer.
+- **Tools → File inspector:** any file vortice reads (TOA5, TOB1/2/3, CSV, GHG,
+  Parquet), from a dialog or by drop: format, records, span, sampling, columns with
+  units, stated facts, and plots on a shared time axis (drag to zoom).
 
 ## Layout
 

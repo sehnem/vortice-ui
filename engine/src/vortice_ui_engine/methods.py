@@ -29,6 +29,26 @@ class Method:
 
 METHODS: dict[str, Method] = {}
 
+# Notifications the engine sends (no id, no answer): their name and params model.
+NOTIFICATIONS: dict[str, type[BaseModel]] = {}
+_send: Callable[[dict], None] | None = None
+
+
+def notification(name: str, params: type[BaseModel]) -> None:
+    NOTIFICATIONS[name] = params
+
+
+def set_sender(send: Callable[[dict], None] | None) -> None:
+    """Where notifications go: the server's writer (unset: dropped, as in tests)."""
+    global _send
+    _send = send
+
+
+def notify(name: str, params: BaseModel) -> None:
+    assert name in NOTIFICATIONS, name
+    if _send is not None:
+        _send({"jsonrpc": "2.0", "method": name, "params": params.model_dump(mode="json")})
+
 
 def method[P: BaseModel, R: BaseModel](name: str, params: type[P], result: type[R]):
     def register(fn: Callable[[P], R]) -> Callable[[P], R]:

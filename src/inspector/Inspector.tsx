@@ -221,7 +221,15 @@ function Loaded({ info }: { info: FileInfo }) {
   );
 }
 
-export function Inspector({ onBack }: { onBack: () => void }) {
+export function Inspector({
+  onBack,
+  initialPath,
+  backLabel,
+}: {
+  onBack: () => void;
+  initialPath?: string;
+  backLabel?: string;
+}) {
   const [load, setLoad] = useState<Load>({ kind: "empty" });
   const [over, setOver] = useState(false);
 
@@ -231,6 +239,10 @@ export function Inspector({ onBack }: { onBack: () => void }) {
       .then((info) => setLoad({ kind: "loaded", info }))
       .catch((e: unknown) => setLoad({ kind: "failed", path, message: errorMessage(e) }));
   }, []);
+
+  useEffect(() => {
+    if (initialPath) inspect(initialPath);
+  }, [initialPath, inspect]);
 
   const choose = async () => {
     const path = await open({ multiple: false, directory: false, title: t("inspector.open") });
@@ -271,7 +283,7 @@ export function Inspector({ onBack }: { onBack: () => void }) {
       <Group justify="space-between">
         <Group gap="xs">
           <Button variant="subtle" size="compact-sm" onClick={onBack}>
-            ← {t("app.name")}
+            ← {backLabel ?? t("app.name")}
           </Button>
           <Title order={3}>{t("inspector.title")}</Title>
           {name && (

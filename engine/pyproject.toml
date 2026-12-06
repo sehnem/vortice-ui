@@ -6,7 +6,7 @@ description = "The vortice desktop app's engine: vortice's API over the sidecar'
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 # tob (tob-conversor) reads Campbell TOB1/TOB2/TOB3 binaries; always installed.
-dependencies = ["vortice", "tob", "pydantic>=2.7"]
+dependencies = ["vortice", "tob", "pydantic>=2.7", "polars>=1.0", "tomlkit>=0.13"]
 
 [project.scripts]
 vortice-ui-engine = "vortice_ui_engine.__main__:main"
