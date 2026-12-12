@@ -51,6 +51,30 @@ echo "==> Native installers ($target: $bundles)"
 [ -d node_modules ] || npm ci
 npx tauri build --target "$target" --bundles "$bundles" --config src-tauri/release-resources.json
 
+# Tauri packs the AppImage with zstd at the tool's default level. The same tool, with the
+# level raised and larger blocks, packs about 10% smaller and reads just as fast, but
+# Tauri cannot pass those options on, so pack the AppDir it leaves behind once more. If
+# anything fails the AppImage Tauri made stays as it is.
+repack_appimage() {
+  local dir="src-tauri/target/$target/release/bundle/appimage" work
+  work=$(mktemp -d)
+  local image appdir
+  image=$(ls "$dir"/*.AppImage) && appdir=$(ls -d "$dir"/*.AppDir) || return 1
+  (cd "$work" && APPIMAGE_EXTRACT_AND_RUN=1 "$OLDPWD/$dir"/tools/linuxdeploy-plugin-appimage*.AppImage \
+    --appimage-extract >/dev/null) || return 1
+  APPIMAGE_EXTRACT_AND_RUN=1 "$work"/squashfs-root/usr/bin/appimagetool --comp zstd \
+    --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 --mksquashfs-opt -b --mksquashfs-opt 1M \
+    "$appdir" "$work/repacked.AppImage" >/dev/null || return 1
+  "$work/repacked.AppImage" --appimage-offset >/dev/null || return 1
+  [ "$(stat -c %s "$work/repacked.AppImage")" -lt "$(stat -c %s "$image")" ] || return 1
+  echo "AppImage repacked: $(du -h "$image" | cut -f1) -> $(du -h "$work/repacked.AppImage" | cut -f1)"
+  mv "$work/repacked.AppImage" "$image" && chmod +x "$image"
+  rm -rf "$work"
+}
+if [ "$kernel" = Linux ] && [[ ",$bundles," == *,appimage,* ]]; then
+  repack_appimage || echo "warning: kept the AppImage with Tauri's default compression"
+fi
+
 echo "==> Installers"
 find "src-tauri/target/$target/release/bundle" -maxdepth 2 -type f \
   \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) \

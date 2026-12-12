@@ -23,13 +23,15 @@ def main() -> None:
             env.pop(key, None)
         with tempfile.TemporaryDirectory() as cwd:
             subprocess.run([str(python), "-s", "-B", "-c", """
-import concurrent.futures, importlib.util, multiprocessing, struct, vortice, tob, polars, numpy, psutil
+import concurrent.futures, importlib.util, multiprocessing, pathlib, struct, vortice, tob, polars, pydantic, numpy, psutil
 from zoneinfo import ZoneInfo
 assert ZoneInfo('America/Sao_Paulo')
 # Only tob's Polars engine is used: its optional pandas, PyArrow and DuckDB extras (about
 # 275 MB) must not come back into the bundle through a dependency.
 extras = [m for m in ('pyarrow', 'pandas', 'duckdb') if importlib.util.find_spec(m)]
 assert not extras, f'unexpected in the bundle: {extras}'
+for module in (vortice, tob, polars, pydantic):
+    assert pathlib.Path(importlib.util.cache_from_source(module.__file__)).exists(), f'no bytecode shipped for {module.__name__}'
 head = '\\n'.join(['"TOB1","ST","CR1000X","1","OS","PROG","SIG","t"', '"SECONDS","NANOSECONDS","RECORD","x"',
                    '"","","",""', '"","","","Smp"', '"ULONG","ULONG","ULONG","IEEE4"', '']).encode()
 rows = b''.join(struct.pack('<IIIf', 1_000_000_000 + i, 0, i, 1.5 * i) for i in range(3))
