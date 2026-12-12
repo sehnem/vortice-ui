@@ -202,8 +202,6 @@ What each part of the app does, in detail. The [README](../README.md) is the ove
   process, support stop/resume, and keep event history. Output tables are paged
   with selectable columns and units.
 
-## Example project
+## Run folders
 
-Open `examples/cs120-reference` for a configured project built through the native
-UI from the committed CS_120 fixture. It includes recorded data and canopy height.
 Each run writes to `runs/<id>/output/`, with its frozen files under `runs/<id>/input/`.

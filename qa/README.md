@@ -42,7 +42,7 @@ the page from the previous run.
 
 ## Processing settings
 
-`node qa/processing-tabs.mjs` copies the committed CS120 reference to a temporary
+`node qa/processing-tabs.mjs` copies the local CS120 reference project (`examples/cs120-reference`, not in the repository) to a temporary
 site, browses every processing section at desktop and 960 × 720 sizes, checks for
 horizontal overflow, edits, saves and restores a spike threshold, and compares the
 whole configuration through the library's model. With `--factory-defaults` it does

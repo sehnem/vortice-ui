@@ -26,9 +26,6 @@ Installers for Linux (AppImage, `.deb`), macOS on Apple silicon (`.dmg`) and Win
 attached to each [release](https://github.com/sehnem/vortice-ui/releases). They are not
 signed or notarized yet, so macOS and Windows warn on first launch.
 
-To try it, open `examples/cs120-reference`, a configured project built from the
-committed CS_120 fixture, including recorded data and canopy height.
-
 ## Develop
 
 You need Node 24+, a Rust toolchain, [uv](https://docs.astral.sh/uv/), the
@@ -52,7 +49,6 @@ pre-commit install
 | `src-tauri/` | the desktop shell (Tauri v2, Rust): window, engine sidecar, commands |
 | `engine/` | the engine (Python): vortice's API as JSON-RPC methods on the sidecar's stdio |
 | `qa/` | native user-flow tests and real-data scenarios, see [qa/README.md](qa/README.md) |
-| `examples/` | the CS_120 example project |
 | `scripts/` | repository checks, the version tool and the installer build |
 | `brand/` | the icon source |
 
