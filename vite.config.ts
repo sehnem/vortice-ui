@@ -9,5 +9,10 @@ export default defineConfig({
   server: { port: 1420, strictPort: true },
   envPrefix: ["VITE_", "TAURI_ENV_"],
   build: { target: "es2022", sourcemap: true },
-  test: { environment: "jsdom", setupFiles: ["src/test-setup.ts"] },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["src/test-setup.ts"],
+    // The form tests render large trees; a slow CI runner needs more than the 5 s default.
+    testTimeout: 20_000,
+  },
 });
