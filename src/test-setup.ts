@@ -23,5 +23,10 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 };
+HTMLElement.prototype.scrollIntoView = () => {};
+
+Object.defineProperty(document, "fonts", {
+  value: { addEventListener() {}, removeEventListener() {}, ready: Promise.resolve() },
+});
 
 afterEach(() => cleanup());

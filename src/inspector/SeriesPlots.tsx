@@ -3,12 +3,21 @@
 // the cursor moves together, a drag on any plot zooms all of them to that window, and
 // a double click goes back to the whole file. Timestamps are drawn as recorded (UTC is
 // only the clock the drawing uses, never a conversion).
-import { Box, Text, useMantineColorScheme } from "@mantine/core";
+import { Box, Text, useComputedColorScheme } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import type { Series } from "../engine";
+import {
+  axisColor,
+  axisStyle,
+  numberValues,
+  plotPadding,
+  recordedClock,
+  timeSpace,
+  timeValues,
+} from "../plotStyle";
 
 const COLORS = [
   "#1c7ed6",
@@ -54,8 +63,8 @@ function Plot({
   onReset: Props["onReset"];
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { colorScheme } = useMantineColorScheme();
-  const axis = colorScheme === "dark" ? "#909296" : "#495057";
+  const colorScheme = useComputedColorScheme("light");
+  const axis = axisColor(colorScheme);
   const zoom = useRef(onZoom);
   const reset = useRef(onReset);
   zoom.current = onZoom;
@@ -66,15 +75,16 @@ function Plot({
     const opts: uPlot.Options = {
       width,
       height: HEIGHT,
-      tzDate: (ts) => uPlot.tzDate(new Date(ts * 1000), "Etc/UTC"),
+      tzDate: recordedClock,
       cursor: { sync: { key: "inspector" }, drag: { x: true, y: false, setScale: false } },
+      padding: plotPadding,
       legend: { show: false },
       scales: { x: { time: true } },
       axes: [
-        { stroke: axis, grid: { stroke: "rgba(128,128,128,0.15)" } },
+        { ...axisStyle(axis), values: timeValues, space: timeSpace },
         {
-          stroke: axis,
-          grid: { stroke: "rgba(128,128,128,0.15)" },
+          ...axisStyle(axis),
+          values: numberValues,
           size: 70,
           label: unit ? `${name} (${unit})` : name,
           labelSize: 18,

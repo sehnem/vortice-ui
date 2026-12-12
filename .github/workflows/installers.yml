@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds the installers on every platform we ship. Called by CI (main, manual runs) and by
+# the release workflow. Each build is `scripts/build_installer.sh`, the same command
+# `make installer` runs locally.
+name: Build installers
+on:
+  workflow_call:
+    inputs:
+      only:
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Platforms to build, by name (macos-arm64 windows-x64 ...); blank builds every one"
+        type: string
+        default: ""
+permissions:
+  contents: read
+jobs:
+  plan:
+    name: Platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          everything = [
+              {"name": "linux-x64", "os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu", "bundles": "appimage,deb"},
+              {"name": "linux-arm64", "os": "ubuntu-22.04-arm", "target": "aarch64-unknown-linux-gnu", "bundles": "appimage,deb"},
+              {"name": "macos-arm64", "os": "macos-15", "target": "aarch64-apple-darwin", "bundles": "dmg"},
+              {"name": "macos-x64", "os": "macos-15-intel", "target": "x86_64-apple-darwin", "bundles": "dmg"},
+              {"name": "windows-x64", "os": "windows-2022", "target": "x86_64-pc-windows-msvc", "bundles": "nsis"},
+          ]
+          wanted = os.environ.get("ONLY", "").replace(",", " ").split()
+          unknown = [w for w in wanted if w not in [m["name"] for m in everything]]
+          assert not unknown, f"unknown platform(s): {unknown}"
+          chosen = [m for m in everything if not wanted or m["name"] in wanted]
+          print("matrix=" + json.dumps({"include": chosen}))
+          PY
+  build:
+    name: ${{ matrix.name }}
+    needs: plan
+    strategy:
+      # One platform failing must not hide the state of the others.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: vortice-ui
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: vortice-ui
+      - uses: actions/checkout@v7
+        with:
+          repository: sehnem/vortice
+          ref: ${{ vars.VORTICE_REF || 'main' }}
+          path: vortice
+      - uses: actions/checkout@v7
+        with:
+          repository: sehnem/tob-conversor
+          ref: ${{ vars.TOB_CONVERSOR_REF || 'main' }}
+          path: tob-conversor
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libfuse2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vortice-ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            vortice-ui/src-tauri
+            vortice
+            tob-conversor/tob_conversor_py
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Web checks
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+      - name: Package, smoke test and bundle
+        run: scripts/build_installer.sh ${{ matrix.target }} ${{ matrix.bundles }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vortice-${{ matrix.name }}
+          path: |
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.AppImage
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.deb
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.dmg
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.exe
+          if-no-files-found: error
+          retention-days: 14

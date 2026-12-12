@@ -19,14 +19,19 @@ import polars as pl
 import vortice
 from pydantic import BaseModel, Field
 from vortice import Inspection
+from vortice.config.station import Stream
 
 from .methods import method
+from .project import _locate, _streams, reader_key
 
 _EPOCH = datetime(1970, 1, 1)
 
 
 class PathParams(BaseModel):
     path: str = Field(description="Absolute path of the file.")
+    table: str = "data"
+    project: str | None = None
+    stream_id: str | None = None
 
 
 class Fact(BaseModel):
@@ -45,6 +50,9 @@ class FileInfo(BaseModel):
     name: str
     size_bytes: int
     format: str
+    table: str = "data"
+    project: str | None = None
+    stream_id: str | None = None
     records: int
     first: datetime | None
     last: datetime | None
@@ -68,8 +76,12 @@ class _Frames:
         self._lock = threading.Lock()
         self._loading: dict[str, threading.Lock] = {}
 
-    def get(self, path: Path) -> tuple[pl.DataFrame, Inspection]:
-        key = str(path)
+    def get(
+        self, path: Path, table: str = "data", stream: Stream | None = None
+    ) -> tuple[pl.DataFrame, Inspection]:
+        key = str(path) if table == "data" else f"{path}\0{table}"
+        if reader_key(stream):
+            key += f"\0{reader_key(stream)}"
         with self._lock:
             loading = self._loading.setdefault(key, threading.Lock())
         with loading:  # one read per file, however many requests ask for it at once
@@ -80,8 +92,8 @@ class _Frames:
                 if hit is not None and hit[0] == stamp:
                     self._frames.move_to_end(key)
                     return hit[1], hit[2]
-            df = vortice.read_file(path)
-            info = vortice.inspect(path, df)
+            df = vortice.read_file(path, strict=True, table=table, stream=stream)
+            info = vortice.inspect(path, df, table=table, stream=stream)
             with self._lock:
                 self._frames[key] = (stamp, df, info)
                 self._frames.move_to_end(key)
@@ -95,12 +107,24 @@ class _Frames:
 FRAMES = _Frames()
 
 
+def resolve_stream(project: str | None, stream_id: str | None) -> Stream | None:
+    if project is None and stream_id is None:
+        return None
+    if not project or not stream_id:
+        raise ValueError("Both project and stream id are required")
+    _, station = _locate(Path(project))
+    stream = next((s for s in _streams(station)[0] if s.id == stream_id), None)
+    if stream is None:
+        raise ValueError(f"No stream {stream_id!r}")
+    return stream
+
+
 @method("files.inspect", PathParams, FileInfo)
 def inspect(p: PathParams) -> FileInfo:
     """A file's format, columns with their units, time span, step and stated facts."""
     path = Path(p.path)
-    _, info = FRAMES.get(path)
-    facts = vortice.read_facts(path)
+    _, info = FRAMES.get(path, p.table, resolve_stream(p.project, p.stream_id))
+    facts = vortice.read_facts(path, table=p.table)
     units = {
         f.key.removeprefix("column.").removesuffix(".unit_in"): str(f.value)
         for f in facts
@@ -111,6 +135,9 @@ def inspect(p: PathParams) -> FileInfo:
         name=path.name,
         size_bytes=path.stat().st_size,
         format=info.format,
+        table=p.table,
+        project=p.project,
+        stream_id=p.stream_id,
         records=info.records,
         first=info.first,
         last=info.last,
@@ -123,6 +150,9 @@ def inspect(p: PathParams) -> FileInfo:
 
 class SeriesParams(BaseModel):
     path: str
+    table: str = "data"
+    project: str | None = None
+    stream_id: str | None = None
     columns: list[str] = Field(min_length=1, max_length=16)
     start: datetime | None = Field(
         None, description="Window start, as recorded; unset: the first record."
@@ -157,7 +187,7 @@ def _ms(t: datetime) -> float:
 @method("files.series", SeriesParams, Series)
 def series(p: SeriesParams) -> Series:
     """Columns of a file over a window, reduced to the plot's width."""
-    df, info = FRAMES.get(Path(p.path))
+    df, info = FRAMES.get(Path(p.path), p.table, resolve_stream(p.project, p.stream_id))
     ts = info.timestamp
     skipped: dict[str, str] = {}
     cols = []

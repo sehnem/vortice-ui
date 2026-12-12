@@ -9,8 +9,10 @@ import { compile } from "json-schema-to-typescript";
 const env = { ...process.env };
 delete env.VIRTUAL_ENV;
 const json = execFileSync(
-  "uv",
-  ["run", "--quiet", "--project", "engine", "python", "-m", "vortice_ui_engine.contract"],
+  process.env.VORTICE_UI_PYTHON ?? "uv",
+  process.env.VORTICE_UI_PYTHON
+    ? ["-m", "vortice_ui_engine.contract"]
+    : ["run", "--quiet", "--project", "engine", "python", "-m", "vortice_ui_engine.contract"],
   { encoding: "utf8", env },
 );
 // Field titles would each become a named type alias; only models keep their names.

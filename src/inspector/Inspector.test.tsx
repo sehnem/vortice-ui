@@ -127,7 +127,7 @@ describe("Inspector", () => {
         pixels: 1200,
       },
     });
-    expect(plots).toHaveLength(3);
+    await waitFor(() => expect(plots).toHaveLength(3));
     // x is drawn in seconds on the recorded clock
     expect(plots[0]?.data[0]).toEqual([0, 0.05, 0.1, 0.15]);
 

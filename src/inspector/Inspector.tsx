@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { call, errorMessage, type FileInfo, type Series } from "../engine";
 import { bytes, count, duration, isoFromMs, sampling, stamp } from "../format";
 import { t } from "../i18n";
+import { Icon } from "../ui";
 import { defaultColumns } from "./columns";
 import { SeriesPlots, type Window } from "./SeriesPlots";
 
@@ -49,7 +50,12 @@ function Summary({ info }: { info: FileInfo }) {
     [t("inspector.timestamp"), info.timestamp],
   ];
   return (
-    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" data-testid="summary">
+    <SimpleGrid
+      className="inspector-summary"
+      cols={{ base: 2, sm: 4 }}
+      spacing="sm"
+      data-testid="summary"
+    >
       {rows.map(([k, v]) => (
         <Paper key={k} withBorder p="xs">
           <Text size="xs" c="dimmed">
@@ -81,6 +87,8 @@ function Plots({ info, chosen }: { info: FileInfo; chosen: string[] }) {
     setBusy(true);
     call("files.series", {
       path: info.path,
+      ...(info.table && info.table !== "data" ? { table: info.table } : {}),
+      ...(info.project ? { project: info.project, stream_id: info.stream_id } : {}),
       columns: chosen,
       start: win ? isoFromMs(win.startMs) : null,
       end: win ? isoFromMs(win.endMs) : null,
@@ -97,7 +105,7 @@ function Plots({ info, chosen }: { info: FileInfo; chosen: string[] }) {
       .finally(() => {
         if (id === request.current) setBusy(false);
       });
-  }, [info.path, chosen, win]);
+  }, [info.path, info.table, info.project, info.stream_id, chosen, win]);
 
   if (chosen.length === 0) return <Text c="dimmed">{t("inspector.choose")}</Text>;
   return (
@@ -147,7 +155,7 @@ function Loaded({ info }: { info: FileInfo }) {
   return (
     <Stack gap="md">
       <Summary info={info} />
-      <Tabs defaultValue="plot" keepMounted={false}>
+      <Tabs className="inspector-content" defaultValue="plot" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="plot">{t("inspector.plot")}</Tabs.Tab>
           <Tabs.Tab value="columns">
@@ -158,8 +166,11 @@ function Loaded({ info }: { info: FileInfo }) {
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="plot" pt="sm">
-          <Group align="flex-start" wrap="nowrap" gap="md">
-            <ScrollArea.Autosize mah={600} miw={180} type="auto">
+          <div className="plot-layout">
+            <ScrollArea.Autosize className="column-picker" mah={600} type="auto">
+              <Text className="eyebrow" mb="md">
+                {t("inspector.columns")}
+              </Text>
               <Stack gap={4}>
                 {info.columns.map((c) => (
                   <Checkbox
@@ -176,7 +187,7 @@ function Loaded({ info }: { info: FileInfo }) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <Plots info={info} chosen={chosen} />
             </div>
-          </Group>
+          </div>
         </Tabs.Panel>
         <Tabs.Panel value="columns" pt="sm">
           <Table striped withTableBorder data-testid="columns">
@@ -224,25 +235,38 @@ function Loaded({ info }: { info: FileInfo }) {
 export function Inspector({
   onBack,
   initialPath,
+  initialTable,
+  initialProject,
+  initialStream,
   backLabel,
 }: {
   onBack: () => void;
   initialPath?: string;
+  initialTable?: string;
+  initialProject?: string;
+  initialStream?: string;
   backLabel?: string;
 }) {
   const [load, setLoad] = useState<Load>({ kind: "empty" });
   const [over, setOver] = useState(false);
 
-  const inspect = useCallback((path: string) => {
-    setLoad({ kind: "loading", path });
-    call("files.inspect", { path })
-      .then((info) => setLoad({ kind: "loaded", info }))
-      .catch((e: unknown) => setLoad({ kind: "failed", path, message: errorMessage(e) }));
-  }, []);
+  const inspect = useCallback(
+    (path: string, table?: string, project?: string, stream_id?: string) => {
+      setLoad({ kind: "loading", path });
+      call("files.inspect", {
+        path,
+        ...(table && table !== "data" ? { table } : {}),
+        ...(project ? { project, stream_id } : {}),
+      })
+        .then((info) => setLoad({ kind: "loaded", info }))
+        .catch((e: unknown) => setLoad({ kind: "failed", path, message: errorMessage(e) }));
+    },
+    [],
+  );
 
   useEffect(() => {
-    if (initialPath) inspect(initialPath);
-  }, [initialPath, inspect]);
+    if (initialPath) inspect(initialPath, initialTable, initialProject, initialStream);
+  }, [initialPath, initialTable, initialProject, initialStream, inspect]);
 
   const choose = async () => {
     const path = await open({ multiple: false, directory: false, title: t("inspector.open") });
@@ -285,7 +309,9 @@ export function Inspector({
           <Button variant="subtle" size="compact-sm" onClick={onBack}>
             ← {backLabel ?? t("app.name")}
           </Button>
-          <Title order={3}>{t("inspector.title")}</Title>
+          <Title order={2} size="h3">
+            {t("inspector.title")}
+          </Title>
           {name && (
             <Text
               c="dimmed"
@@ -297,10 +323,15 @@ export function Inspector({
             </Text>
           )}
         </Group>
-        <Button onClick={choose}>{t("inspector.open")}</Button>
+        <Button leftSection={<Icon name="folder" size={16} />} onClick={choose}>
+          {t("inspector.open")}
+        </Button>
       </Group>
       {load.kind === "empty" && (
-        <Paper withBorder p="xl" ta="center">
+        <Paper className="empty-state" withBorder p="xl" ta="center">
+          <div className="icon-tile">
+            <Icon name="chart" size={26} />
+          </div>
           <Text c="dimmed">{t("inspector.empty")}</Text>
         </Paper>
       )}

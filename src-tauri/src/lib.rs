@@ -32,7 +32,8 @@ pub fn run() {
             let notify: engine::Notify = Arc::new(move |msg| {
                 let _ = handle.emit("engine", msg);
             });
-            app.manage(Engine::start(engine::command(), notify));
+            let resources = app.path().resource_dir().ok();
+            app.manage(Engine::start(engine::command(resources.as_deref()), notify));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![engine_call])

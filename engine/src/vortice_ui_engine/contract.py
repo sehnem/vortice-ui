@@ -16,7 +16,21 @@ from typing import Any
 
 from pydantic.json_schema import models_json_schema
 
-from . import files, jobs, project  # noqa: F401  (register their methods)
+from . import (  # noqa: F401  (register their methods)
+    ancillary,
+    canopy,
+    columns,
+    configuration,
+    files,
+    footprint,
+    imports,
+    jobs,
+    project,
+    runs,
+    series,
+    setup,
+    streams,
+)
 from .methods import METHODS, NOTIFICATIONS
 
 

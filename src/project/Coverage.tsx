@@ -17,11 +17,11 @@ export function Coverage({ spans, range, label }: Props) {
       viewBox="0 0 1000 10"
       preserveAspectRatio="none"
       width="100%"
-      height={12}
+      height={6}
       style={{
         display: "block",
-        background: "var(--mantine-color-default-hover)",
-        borderRadius: 2,
+        background: "var(--app-border)",
+        borderRadius: 3,
       }}
     >
       {spans.map(([a = 0, b = 0]) => {
@@ -34,7 +34,7 @@ export function Coverage({ spans, range, label }: Props) {
             y={0}
             width={Math.max(((b - a) / width) * 1000, 0.8)}
             height={10}
-            fill="var(--mantine-color-blue-6)"
+            fill="var(--app-accent)"
           />
         );
       })}

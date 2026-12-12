@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Recently opened projects, kept in the webview's storage (this machine only).
+// The site list belongs to this machine. Opening another site never evicts one.
 
 export interface Recent {
   root: string;
@@ -8,23 +8,36 @@ export interface Recent {
   opened: string; // ISO time it was last opened
 }
 
-const KEY = "vortice-ui.recent";
-const MAX = 12;
+const KEY = "vortice-ui.sites";
 
 export function recentProjects(): Recent[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v : [];
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    if (!Array.isArray(v)) return [];
+    const seen = new Set<string>();
+    return v.filter((r): r is Recent => {
+      if (
+        !r ||
+        typeof r !== "object" ||
+        typeof r.root !== "string" ||
+        typeof r.name !== "string" ||
+        seen.has(r.root)
+      )
+        return false;
+      seen.add(r.root);
+      return true;
+    });
   } catch {
     return [];
   }
 }
 
 export function remember(p: Omit<Recent, "opened">): Recent[] {
-  const list = [
-    { ...p, opened: new Date().toISOString() },
-    ...recentProjects().filter((r) => r.root !== p.root),
-  ].slice(0, MAX);
+  const list = recentProjects();
+  const entry = { ...p, opened: new Date().toISOString() };
+  const index = list.findIndex((r) => r.root === p.root);
+  if (index < 0) list.push(entry);
+  else list[index] = entry;
   localStorage.setItem(KEY, JSON.stringify(list));
   return list;
 }

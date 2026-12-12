@@ -10,7 +10,7 @@
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -40,7 +40,7 @@ pub struct Engine(Arc<Inner>);
 /// How to start the engine: `VORTICE_UI_ENGINE` (a JSON array: program and arguments)
 /// when set; otherwise, in development, the engine project next to this crate run
 /// through uv. A malformed `VORTICE_UI_ENGINE` is an error, never ignored.
-pub fn command() -> Result<Command, String> {
+pub fn command(resources: Option<&Path>) -> Result<Command, String> {
     if let Ok(spec) = std::env::var("VORTICE_UI_ENGINE") {
         let argv: Vec<String> = serde_json::from_str(&spec).map_err(|e| {
             format!("VORTICE_UI_ENGINE must be a JSON array of program and arguments: {e}")
@@ -52,11 +52,40 @@ pub fn command() -> Result<Command, String> {
         c.args(args);
         return Ok(c);
     }
+    if let Some(resources) = resources {
+        let runtime = resources.join("runtime");
+        if runtime.is_dir() {
+            return bundled_command(&runtime);
+        }
+    }
+    if !cfg!(debug_assertions) {
+        return Err("The bundled Python runtime is missing. Reinstall Vortice.".into());
+    }
     let project = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../engine");
     let mut c = Command::new("uv");
     c.args(["run", "--quiet", "--project"])
         .arg(project)
         .args(["python", "-m", "vortice_ui_engine"])
+        .env_remove("VIRTUAL_ENV");
+    Ok(c)
+}
+
+fn bundled_command(runtime: &Path) -> Result<Command, String> {
+    let python = runtime.join(if cfg!(windows) {
+        "python/python.exe"
+    } else {
+        "python/bin/python3"
+    });
+    let packages = runtime.join("site-packages");
+    if !python.is_file() || !packages.is_dir() {
+        return Err("The bundled Python runtime is incomplete. Reinstall Vortice.".into());
+    }
+    let mut c = Command::new(python);
+    c.args(["-s", "-B", "-m", "vortice_ui_engine"])
+        .env("PYTHONPATH", packages)
+        .env("PYTHONNOUSERSITE", "1")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env_remove("PYTHONHOME")
         .env_remove("VIRTUAL_ENV");
     Ok(c)
 }
@@ -277,7 +306,7 @@ mod tests {
     /// The real engine through uv: the handshake the app makes at startup.
     #[test]
     fn hello_from_the_engine() {
-        let engine = Engine::start(command(), quiet());
+        let engine = Engine::start(command(None), quiet());
         let hello = engine.call("app.hello", json!({})).expect("hello");
         assert!(hello["vortice"].is_string(), "{hello}");
         let err = engine.call("no.such.method", json!({})).unwrap_err();

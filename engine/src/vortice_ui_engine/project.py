@@ -11,6 +11,9 @@ without reading a data file.
 
 from __future__ import annotations
 
+import fnmatch
+import hashlib
+import json
 import os
 import statistics
 import threading
@@ -30,6 +33,7 @@ from vortice.io.facts import sniff
 
 from . import jobs
 from .methods import method
+from .processing_defaults import new_processing_text
 
 APP_DIR = ".vortice-ui"
 FOLDERS = ("processing", "series", "fits", "runs", "attachments", APP_DIR)
@@ -79,6 +83,33 @@ class ProjectInfo(BaseModel):
     variants: list[str] = Field(description="Processing configs in processing/, by name.")
     problems: list[str] = Field(description="Why the station file does not load, if it does not.")
     streams: list[StreamInfo]
+
+
+class SiteStream(BaseModel):
+    id: str
+    timezone: str
+    sampling: str
+    indexed_files: int
+    records: int
+    first: datetime | None
+    last: datetime | None
+    unreadable: int
+
+
+class SiteRun(BaseModel):
+    id: str
+    variant: str
+    status: str
+
+
+class SiteOverview(BaseModel):
+    root: str
+    name: str
+    site: str | None
+    streams: list[SiteStream]
+    crops: int
+    last_run: SiteRun | None
+    problems: list[str]
 
 
 def _locate(path: Path) -> tuple[Path, Path]:
@@ -142,7 +173,16 @@ def _discover(stream: Stream, base: Path) -> tuple[list[Path], list[str]]:
         if not root.exists():
             missing.append(str(root))
             continue
-        out += sorted(root.glob(stream.pattern)) if stream.pattern else [root]
+        out += (
+            [
+                f
+                for f in sorted(root.glob(stream.pattern))
+                if f.is_file()
+                and not any(part.startswith(".") for part in f.relative_to(root).parts)
+            ]
+            if stream.pattern
+            else [root]
+        )
     return out, missing
 
 
@@ -151,6 +191,8 @@ def _discover(stream: Stream, base: Path) -> tuple[list[Path], list[str]]:
 
 _SCHEMA = {
     "path": pl.String,
+    "table": pl.String,
+    "reader": pl.String,
     "size": pl.Int64,
     "mtime_ns": pl.Int64,
     "format": pl.String,
@@ -171,11 +213,20 @@ class Index:
         self.rows: dict[str, dict[str, Any]] = {}
         if self.file.is_file():
             for r in pl.read_parquet(self.file).iter_rows(named=True):
-                self.rows[r["path"]] = r
+                r.setdefault("table", "data")
+                r.setdefault("reader", "")
+                self.rows[self.key(Path(r["path"]), r["table"], r["reader"])] = r
 
-    def fresh(self, path: Path) -> dict[str, Any] | None:
+    @staticmethod
+    def key(path: Path, table: str = "data", reader: str = "") -> str:
+        base = str(path) if table == "data" else f"{path}\0{table}"
+        return f"{base}\0{reader}" if reader else base
+
+    def fresh(
+        self, path: Path, table: str = "data", stream: Stream | None = None
+    ) -> dict[str, Any] | None:
         """The row for the file as it is now (same size and mtime), else None."""
-        r = self.rows.get(str(path))
+        r = self.rows.get(self.key(path, table, reader_key(stream)))
         if r is None:
             return None
         try:
@@ -190,14 +241,53 @@ class Index:
         pl.DataFrame(list(self.rows.values()), schema=_SCHEMA).write_parquet(tmp)
         os.replace(tmp, self.file)  # a crash never leaves half an index
 
+    def remember(self, info: vortice.Inspection, size: int, mtime_ns: int, stream: Stream) -> None:
+        """Cache an exact review only if its source still has the reviewed fingerprint."""
+        stamp = info.path.stat()
+        if (stamp.st_size, stamp.st_mtime_ns) != (size, mtime_ns):
+            raise ValueError(f"Source changed during inspection: {info.path}")
+        table = "biomet" if stream.format == "ghg_biomet" else "data"
+        self.rows[self.key(info.path, table, reader_key(stream))] = {
+            "path": str(info.path),
+            "table": table,
+            "reader": reader_key(stream),
+            "size": size,
+            "mtime_ns": mtime_ns,
+            "format": info.format,
+            "first": info.first,
+            "last": info.last,
+            "records": info.records,
+            "step_s": info.step_s,
+            "columns": list(info.columns),
+            "error": None,
+        }
 
-def describe(path: Path) -> dict[str, Any]:
+
+def reader_key(stream: Stream | None) -> str:
+    if stream is None:
+        return ""
+    data = stream.model_dump(
+        include={"timestamp", "missing", "delimiter", "header_rows", "has_header"},
+        exclude_defaults=True,
+    )
+    if not data:
+        return ""
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:24]
+
+
+def describe(path: Path, table: str = "data", stream: Stream | None = None) -> dict[str, Any]:
     """An index row: what vortice reads from the file, or why it cannot read it."""
     st = path.stat()
     row: dict[str, Any] = dict.fromkeys(_SCHEMA)
-    row |= {"path": str(path), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    row |= {
+        "path": str(path),
+        "table": table,
+        "reader": reader_key(stream),
+        "size": st.st_size,
+        "mtime_ns": st.st_mtime_ns,
+    }
     try:
-        info = vortice.inspect(path)
+        info = vortice.inspect(path, table=table, strict=True, stream=stream)
     except Exception as e:
         row["error"] = str(e) or type(e).__name__
         return row
@@ -218,7 +308,8 @@ def _ms(t: datetime) -> float:
 
 def _summary(stream: Stream, base: Path, index: Index) -> tuple[StreamInfo, list[dict[str, Any]]]:
     files, missing = _discover(stream, base)
-    rows = [r for r in (index.fresh(p) for p in files) if r is not None]
+    table = "biomet" if stream.format == "ghg_biomet" else "data"
+    rows = [r for r in (index.fresh(p, table, stream) for p in files) if r is not None]
     good = sorted((r for r in rows if not r["error"] and r["first"]), key=lambda r: r["first"])
     bad = [r for r in rows if r["error"]]
     issues = [f"{Path(r['path']).name}: {r['error']}" for r in bad[:20]]
@@ -241,17 +332,24 @@ def _summary(stream: Stream, base: Path, index: Index) -> tuple[StreamInfo, list
             coverage.append([a, b])
     if overlaps:
         issues.append(
-            f"{overlaps} file(s) start before the previous file ends (overlapping records)"
+            f"{overlaps} file(s) start before the previous file ends (overlapping records). "
+            "Where two files hold the same time, processing keeps the record of the file "
+            "that starts first, unless the configuration says otherwise."
         )
     # A ghg_biomet stream reads the biomet table of archives vortice inspects for their
     # high-frequency data: their span is the archive's, their columns are not.
-    columns_known = stream.format != "ghg_biomet"
     layouts: list[Layout] = []
     for r in good:
-        cols = list(r["columns"] or []) if columns_known else []
+        cols = list(r["columns"] or [])
         step = round(r["step_s"], 9) if r["step_s"] else None
-        if layouts and layouts[-1].columns == cols and layouts[-1].step_s == step:
+        if (
+            layouts
+            and layouts[-1].columns == cols
+            and (layouts[-1].step_s == step or step is None or layouts[-1].step_s is None)
+        ):
             layouts[-1].files += 1
+            if layouts[-1].step_s is None:
+                layouts[-1].step_s = step
         else:
             layouts.append(Layout(since=r["first"], columns=cols, step_s=step, files=1))
     info = StreamInfo(
@@ -288,7 +386,9 @@ def open_project(p: ProjectParams) -> ProjectInfo:
     streams, site, problems = _streams(station)
     index = Index(root)
     base = station.parent
-    variants = sorted(f.stem for f in (root / "processing").glob("*.toml"))
+    variants = sorted(
+        f.stem for f in (root / "processing").glob("*.toml") if not f.name.startswith(".")
+    )
     return ProjectInfo(
         root=str(root),
         name=root.name,
@@ -297,6 +397,91 @@ def open_project(p: ProjectParams) -> ProjectInfo:
         variants=variants,
         problems=problems,
         streams=[_summary(s, base, index)[0] for s in streams],
+    )
+
+
+@method("sites.overview", ProjectParams, SiteOverview)
+def site_overview(p: ProjectParams) -> SiteOverview:
+    """Local metadata only: never walk folders or read data contents on Home."""
+    root, station = _locate(Path(p.path))
+    streams, site, problems = _streams(station)
+    index = root / APP_DIR / "index.parquet"
+    cached: pl.DataFrame | None = None
+    if index.is_file():
+        try:
+            scan = pl.scan_parquet(index)
+            available = scan.collect_schema().names()
+            cached = scan.select(
+                [
+                    c
+                    for c in ("path", "reader", "table", "records", "first", "last", "error")
+                    if c in available
+                ]
+            ).collect()
+            if "reader" not in cached.columns:
+                cached = cached.with_columns(pl.lit("").alias("reader"))
+            if "table" not in cached.columns:
+                cached = cached.with_columns(pl.lit("data").alias("table"))
+        except (OSError, pl.exceptions.PolarsError) as e:
+            problems.append(f"Cached file index: {e}")
+    summaries: list[SiteStream] = []
+    for stream in streams:
+        selected = None
+        if cached is not None:
+            mask = pl.lit(False)
+            if stream.files:
+                mask = pl.col("path").is_in(
+                    [os.path.abspath(station.parent / Path(f).expanduser()) for f in stream.files]
+                )
+            else:
+                for source in stream.paths:
+                    path = os.path.abspath(station.parent / Path(source).expanduser())
+                    pattern = fnmatch.translate(str(Path(path) / (stream.pattern or "*"))).replace(
+                        "\\Z", "\\z"
+                    )
+                    mask |= (pl.col("path") == path) | pl.col("path").str.contains(pattern)
+            selected = cached.filter(
+                mask
+                & (pl.col("reader") == reader_key(stream))
+                & (pl.col("table") == ("biomet" if stream.format == "ghg_biomet" else "data"))
+            )
+        first = None if selected is None else selected["first"].min()
+        last = None if selected is None else selected["last"].max()
+        if first is not None and not isinstance(first, datetime):
+            raise ValueError("Cached index has a non-datetime first record")
+        if last is not None and not isinstance(last, datetime):
+            raise ValueError("Cached index has a non-datetime last record")
+        summaries.append(
+            SiteStream(
+                id=stream.id,
+                timezone=stream.timestamp.timezone,
+                sampling=stream.sampling,
+                indexed_files=0 if selected is None else selected.height,
+                records=0 if selected is None else int(selected["records"].sum() or 0),
+                first=first,
+                last=last,
+                unreadable=0 if selected is None else selected["error"].is_not_null().sum(),
+            )
+        )
+    last_run = None
+    run_files = list((root / "runs").glob("*/run.json"))
+    if run_files:
+        try:
+            latest = max(run_files, key=lambda f: f.stat().st_mtime_ns)
+            record = json.loads(latest.read_text(encoding="utf-8"))
+            last_run = SiteRun(id=record["id"], variant=record["variant"], status=record["status"])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            problems.append(f"Last run metadata: {e}")
+    with station.open("rb") as f:
+        raw = tomllib.load(f)
+    return SiteOverview(
+        root=str(root),
+        name=root.name,
+        site=site,
+        streams=summaries,
+        crops=len({p["crop"] for p in raw.get("plantings", [])}),
+        last_run=last_run,
+        problems=problems,
     )
 
 
@@ -313,6 +498,7 @@ class FilesParams(BaseModel):
 class FileRow(BaseModel):
     path: str
     name: str
+    table: str = "data"
     size_bytes: int | None
     scanned: bool
     first: datetime | None
@@ -339,11 +525,12 @@ def stream_files(p: FilesParams) -> FilePage:
     files, _ = _discover(stream, station.parent)
     rows = []
     for f in files:
-        r = index.fresh(f)
+        r = index.fresh(f, "biomet" if stream.format == "ghg_biomet" else "data", stream)
         rows.append(
             FileRow(
                 path=str(f),
                 name=f.name,
+                table="biomet" if stream.format == "ghg_biomet" else "data",
                 size_bytes=r["size"] if r else None,
                 scanned=r is not None,
                 first=r["first"] if r else None,
@@ -386,11 +573,17 @@ def scan_files(
     ctx: jobs.Context | None = None,
     workers: int = 4,
     budget: int = 1 << 30,
+    biomet_files: list[Path] | None = None,
+    readers: list[tuple[Path, Stream]] | None = None,
 ) -> Index:
     """Reads every file the index does not describe as it is now; saves as it goes
     (every 200 files and at the end), so a killed scan resumes where it was."""
     index = Index(root)
-    todo = [f for f in dict.fromkeys(files) if index.fresh(f) is None]
+    pairs = [(f, "data", None) for f in files] + [(f, "biomet", None) for f in biomet_files or []]
+    if readers is not None:
+        pairs = [(f, "biomet" if s.format == "ghg_biomet" else "data", s) for f, s in readers]
+    unique = {index.key(f, table, reader_key(s)): (f, table, s) for f, table, s in pairs}
+    todo = [(f, table, s) for f, table, s in unique.values() if index.fresh(f, table, s) is None]
     total = len(todo)
     if ctx:
         ctx.progress(0, total, "")
@@ -402,17 +595,22 @@ def scan_files(
     last_note = 0.0
     lock = threading.Lock()
 
-    def one(f: Path, size: int) -> None:
+    def one(f: Path, size: int, table: str, stream: Stream | None) -> None:
         nonlocal done, last_note
         try:
-            row = describe(f)
+            row = describe(f, table, stream)
         except OSError as e:  # gone or unreadable since it was found
-            row = dict.fromkeys(_SCHEMA) | {"path": str(f), "size": -1, "mtime_ns": -1}
+            row = dict.fromkeys(_SCHEMA) | {
+                "path": str(f),
+                "table": table,
+                "size": -1,
+                "mtime_ns": -1,
+            }
             row["error"] = str(e)
         finally:
             gate.give(size)
         with lock:
-            index.rows[str(f)] = row
+            index.rows[index.key(f, table, reader_key(stream))] = row
             done += 1
             if done % 200 == 0:
                 index.save()
@@ -423,7 +621,7 @@ def scan_files(
 
     futures: list[Future] = []
     with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="scan") as pool:
-        for f in todo:
+        for f, table, stream in todo:
             if ctx and ctx.cancel.cancelled:
                 break
             try:
@@ -431,7 +629,7 @@ def scan_files(
             except OSError:
                 size = 0
             gate.take(size)
-            futures.append(pool.submit(one, f, size))
+            futures.append(pool.submit(one, f, size, table, stream))
     for fut in futures:
         fut.result()
     with lock:
@@ -446,10 +644,15 @@ def scan(p: ProjectParams) -> jobs.Job:
 
     def work(ctx: jobs.Context) -> None:
         streams, _, _ = _streams(station)
-        files = [f for s in streams for f in _discover(s, station.parent)[0]]
-        scan_files(root, files, ctx, workers=min(4, os.cpu_count() or 1))
+        scan_files(
+            root,
+            [],
+            ctx,
+            workers=min(4, os.cpu_count() or 1),
+            readers=[(f, s) for s in streams for f in _discover(s, station.parent)[0]],
+        )
 
-    return jobs.start(f"scan:{root}", work)
+    return jobs.start(f"project:{root}", work)
 
 
 # Creating
@@ -544,7 +747,7 @@ def create(p: CreateParams) -> ProjectInfo:
     default = root / "processing" / "default.toml"
     if not default.exists():
         default.write_text(
-            'schema_version = 1\nkind = "processing"\nstation = "../station.toml"\n',
+            new_processing_text("../station.toml"),
             encoding="utf-8",
         )
     return open_project(ProjectParams(path=str(root)))

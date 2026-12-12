@@ -15,6 +15,7 @@ from vortice_ui_engine.project import (
     data_files,
     open_project,
     scan_files,
+    site_overview,
     stream_files,
 )
 
@@ -54,6 +55,29 @@ def test_an_empty_project_has_the_layout_a_station_and_a_default_variant(tmp_pat
     assert info.site == "Fazenda" and info.variants == ["default"] and info.streams == []
     assert info.problems == [] and info.station == "station.toml"
     assert "TODO" in (root / "station.toml").read_text()
+
+
+def test_site_overview_only_reads_cached_metadata(tmp_path, data, monkeypatch):
+    import vortice
+
+    from vortice_ui_engine import project as project_module
+
+    root = tmp_path / "site"
+    create(CreateParams(path=str(root), name="Cached site", sources=[str(data)]))
+    scan_files(root, [data / "a.dat", data / "b.dat"])
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Home must not discover or decode data files")
+
+    monkeypatch.setattr(project_module, "_discover", forbidden)
+    monkeypatch.setattr(vortice, "inspect", forbidden)
+    summary = site_overview(ProjectParams(path=str(root)))
+    assert summary.site == "Cached site"
+    assert len(summary.streams) == 1
+    assert summary.streams[0].indexed_files == 2
+    assert summary.streams[0].records == 100
+    assert summary.streams[0].last == T0 + timedelta(seconds=9.9)
+    assert summary.last_run is None and summary.crops == 0
 
 
 def test_a_project_from_data_drafts_its_stream_and_describes_it_after_a_scan(

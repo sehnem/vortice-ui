@@ -74,6 +74,39 @@ function engine(answers: Record<string, (params: Record<string, unknown>) => unk
   invoke.mockImplementation(
     (_cmd: string, { method, params }: { method: string; params: Record<string, unknown> }) => {
       if (method === "app.hello") return Promise.resolve(HELLO);
+      if (method === "setup.load" && !answers[method])
+        return Promise.resolve({
+          path: params.path,
+          required: false,
+          revision: 0,
+          draft: null,
+          stale: false,
+          issues: [],
+          configuration: {
+            kind: "station",
+            variant: "default",
+            version: "station-1",
+            station_version: "station-1",
+            values: {},
+            columns: {},
+            references: {},
+            date_hints: [],
+            timezone: "UTC",
+            schema_: {},
+            draft: false,
+            file: "station.toml",
+          },
+        });
+      if (method === "sites.overview" && !answers[method])
+        return Promise.resolve({
+          root: params.path,
+          name: "fazenda",
+          site: "Fazenda Experimental",
+          streams: [],
+          crops: 0,
+          last_run: null,
+          problems: [],
+        });
       const a = answers[method];
       if (!a) return Promise.reject({ code: -32601, message: `no method ${method}` });
       try {
@@ -110,13 +143,16 @@ describe("projects", () => {
     open.mockResolvedValue("/work/fazenda");
     renderApp();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Open project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open existing site" }));
     const card = await screen.findByTestId("stream-hf");
-    expect(card.textContent).toContain("48 files (48 read) · 864,000 records");
+    expect(card.textContent).toContain("864,000 records");
+    expect(card.textContent).toContain("48 files");
+    // Nothing is left to read, so there is nothing to scan.
+    expect(screen.queryByRole("button", { name: "Scan files" })).toBeNull();
     expect(card.textContent).toContain("+Ts");
     expect(card.textContent).toContain("overlapping records");
     expect(screen.getAllByTestId("span")).toHaveLength(2);
-    expect(screen.getByText("Every file is read")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Scan files" })).toBeNull();
     expect(invoke).not.toHaveBeenCalledWith(
       "engine_call",
       expect.objectContaining({ method: "project.scan" }),
@@ -128,50 +164,50 @@ describe("projects", () => {
     open.mockResolvedValue("/work/fazenda");
     const first = renderApp();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Open project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open existing site" }));
     await screen.findByTestId("stream-hf");
     first.unmount();
     renderApp();
     await ready();
-    fireEvent.click(await screen.findByText("fazenda · Fazenda Experimental"));
+    fireEvent.click(await screen.findByRole("button", { name: "Open site" }));
     expect(await screen.findByTestId("stream-hf")).toBeTruthy();
   });
 
   it("offers to forget a recent project that no longer opens", async () => {
     localStorage.setItem(
-      "vortice-ui.recent",
+      "vortice-ui.sites",
       JSON.stringify([{ root: "/gone", name: "gone", site: null, opened: "2025-01-01T00:00:00Z" }]),
     );
     engine({
-      "project.open": () => {
+      "sites.overview": () => {
         throw { code: -32603, message: "/gone does not exist" };
       },
     });
     renderApp();
     await ready();
-    fireEvent.click(screen.getByText("gone"));
+
     expect(await screen.findByText("/gone does not exist")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
-    expect(screen.queryByText("Recent projects")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Options for gone" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from site list" }));
+    expect(screen.getByText("No sites linked yet")).toBeTruthy();
   });
 
-  it("creates a project from a folder, a name and data", async () => {
+  it("creates the project identity before the sensor-first setup adds data", async () => {
     engine({ "project.create": () => project({ streams: [stream()] }) });
     open.mockResolvedValueOnce("/work/fazenda").mockResolvedValueOnce(["/data/raw/hf"]);
     renderApp();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    fireEvent.click(screen.getByRole("button", { name: "New site" }));
     fireEvent.click(await screen.findByRole("button", { name: "Browse…" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Site name")).toHaveProperty("value", "fazenda"),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add a folder…" }));
-    expect(await screen.findByText("/data/raw/hf")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add a folder…" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByTestId("stream-hf")).toBeTruthy();
     expect(invoke).toHaveBeenCalledWith("engine_call", {
       method: "project.create",
-      params: { path: "/work/fazenda", name: "fazenda", sources: ["/data/raw/hf"] },
+      params: { path: "/work/fazenda", name: "fazenda", sources: [] },
     });
   });
 
@@ -187,7 +223,7 @@ describe("projects", () => {
     open.mockResolvedValue("/work/fazenda");
     renderApp();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Open project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open existing site" }));
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith("engine_call", {
         method: "project.scan",
@@ -205,7 +241,7 @@ describe("projects", () => {
       params: { job: "j7" },
     });
     emit?.({ method: "job.done", params: { job: "j7", ok: false, cancelled: true, error: null } });
-    expect(await screen.findByText("Every file is read")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("scan-progress")).toBeNull());
     expect(opened).toBe(2); // reloaded after the scan
   });
 });

@@ -7,7 +7,7 @@ import type { Done, Methods, Notifications, Progress } from "./contract";
 
 export type * from "./contract";
 
-export interface EngineError {
+interface EngineError {
   code: number;
   message: string;
   data?: unknown;
@@ -33,7 +33,7 @@ export type Note = {
 }[keyof Notifications];
 
 /** Every notification the engine sends (the shell emits them as the `engine` event). */
-export function onNotification(handler: (n: Note) => void): Promise<() => void> {
+function onNotification(handler: (n: Note) => void): Promise<() => void> {
   return listen<Note>("engine", (e) => handler(e.payload));
 }
 

@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Every visible string comes from a catalog, so languages are added without touching
-// the screens.
+// Strings shared between screens, and the longer help texts, live in locales/en.json.
 import en from "./locales/en.json";
 
 type Key = keyof typeof en;
-const catalogs: Record<string, Record<Key, string>> = { en };
-let current: Record<Key, string> = en;
-
-export function setLanguage(lang: string): void {
-  current = catalogs[lang] ?? en;
-}
 
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
-  return current[key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
+  return en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }

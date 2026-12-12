@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A release is a tag: `node scripts/version.mjs set 0.2.0`, commit, then
+# `git tag v0.2.0 && git push --tags`. This builds every platform and opens a *draft*
+# GitHub release holding the installers and their checksums. Nothing is public until
+# the draft is published by hand. Tags with a suffix (v0.2.0-rc.1) become prereleases.
+name: Release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  version:
+    name: Tag matches the app's version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Every versioned file says ${{ github.ref_name }}
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/version.mjs check "${TAG#v}"
+
+  installers:
+    needs: version
+    uses: ./.github/workflows/installers.yml
+
+  publish:
+    name: Draft release
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      actions: read # download this run's artifacts
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Collect the installers
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts
+          mkdir release
+          find artifacts -type f -exec cp {} release/ \;
+          cd release
+          # Two platforms must never ship files with the same name.
+          test "$(ls | wc -l)" = "$(ls | sort -u | wc -l)"
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the draft release
+        run: |
+          flags=(--draft --generate-notes --verify-tag --title "vortice $TAG")
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" "${flags[@]}" --repo "$GITHUB_REPOSITORY" release/*

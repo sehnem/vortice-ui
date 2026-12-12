@@ -87,7 +87,9 @@ def test_frames_keep_the_latest_file_and_older_ones_within_the_budget(toa5: Path
 def test_a_file_is_read_once_for_its_inspection_and_its_plots(toa5: Path, monkeypatch):
     reads = []
     real = vortice.read_file
-    monkeypatch.setattr(vortice, "read_file", lambda p, *a: reads.append(p) or real(p, *a))
+    monkeypatch.setattr(
+        vortice, "read_file", lambda p, *a, **kw: reads.append(p) or real(p, *a, **kw)
+    )
     frames = _Frames()
     monkeypatch.setattr(files, "FRAMES", frames)
     inspect(PathParams(path=str(toa5)))

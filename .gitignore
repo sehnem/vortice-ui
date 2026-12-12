@@ -11,6 +11,8 @@ __pycache__/
 # Webview
 node_modules/
 dist/
+build/
+src-tauri/release-resources.json
 *.tsbuildinfo
 
 # Rust / Tauri
@@ -21,3 +23,9 @@ src-tauri/gen/
 .vscode/
 .idea/
 .DS_Store
+
+# Local configured reference data and run products.
+examples/cs120-reference/
+
+# The production engine environment `make installer` builds
+.release-venv/

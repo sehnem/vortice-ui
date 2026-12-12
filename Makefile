@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-.PHONY: setup dev check engine-check contract-check web-check shell-check fmt contract
+.PHONY: setup dev check engine-check contract-check web-check shell-check fmt contract installer version-check
 
 setup:  ## install the webview packages and the engine environment
 	npm ci
@@ -30,3 +30,9 @@ fmt:
 	cd engine && env -u VIRTUAL_ENV uv run ruff format . && env -u VIRTUAL_ENV uv run ruff check --fix .
 	npx biome check --write .
 	cd src-tauri && cargo fmt
+
+installer:  ## this machine's installers, built the way CI builds them; FAST=1 skips LTO for quicker test builds
+	scripts/build_installer.sh
+
+version-check:  ## every versioned file agrees (set one with: node scripts/version.mjs set X.Y.Z)
+	node scripts/version.mjs check
