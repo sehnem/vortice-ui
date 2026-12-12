@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One published cumulative output per saved configuration; executions are revisions."""
+"""One cumulative set of results per saved configuration; executions are revisions."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def published(root: Path, variant: str) -> dict:
     from .runs import re_id
 
     if not isinstance(value, dict) or not re_id(str(value.get("run_id", ""))):
-        raise ValueError("Invalid published output manifest")
+        raise ValueError("Invalid results manifest")
     return value
 
 
@@ -95,7 +95,7 @@ def plan(root: Path, variant: str, sources: dict, *, rebuild: bool = False) -> U
     changed = sum(value != before[name] for name, value in sources.items() if name in before)
     selection_changed = bool(old) and selection(root, variant) != old.get("selection")
     if not old:
-        action, reason = "initial", "No output has been published for this configuration."
+        action, reason = "initial", "There are no results yet for this configuration."
     elif rebuild or settings(root, variant) != old.get("settings"):
         action, reason = (
             "rebuild",
@@ -111,7 +111,7 @@ def plan(root: Path, variant: str, sources: dict, *, rebuild: bool = False) -> U
     else:
         action, reason = (
             "unchanged",
-            "No source or configuration changes since the last published output "
+            "No source or configuration changes since the results were last built "
             "(size and modification time).",
         )
     return UpdatePlan(

@@ -135,7 +135,7 @@ export function Runs({
   const published = records.find((r) => r.id === output?.run_id);
   const last = history[0];
   // What the report was made from: checked again when an option, the saved
-  // settings or the published output changes.
+  // settings or the results change.
   const stateKey =
     loading || active || output?.problem || !validCounts || !variants.length
       ? null
@@ -233,7 +233,7 @@ export function Runs({
                 </Group>
                 <Text size="xs" c="dimmed" mt="xs">
                   {item?.updated
-                    ? `Published ${when(item.updated)}`
+                    ? `Updated ${when(item.updated)}`
                     : "Use the saved period limits and all available data."}
                 </Text>
               </UnstyledButton>
@@ -400,7 +400,7 @@ export function Runs({
                 </Hinted>
                 <Hinted
                   label={t("run.failFast")}
-                  hint="Stop at the first period that fails. The previous published output stays available."
+                  hint="Stop at the first period that fails. The previous results stay available."
                 >
                   <Checkbox
                     label={t("run.failFast")}
@@ -410,7 +410,7 @@ export function Runs({
                 </Hinted>
                 <Hinted
                   label="Rebuild all configured periods"
-                  hint="Recalculate every period instead of only what is new or changed. The last published output stays available until the new one finishes without period errors."
+                  hint="Recalculate every period instead of only what is new or changed. The last results stay available until the new ones finish without period errors."
                 >
                   <Checkbox
                     label="Rebuild all configured periods"
@@ -426,10 +426,10 @@ export function Runs({
           <Stack gap="md">
             <Group justify="space-between">
               <Title order={3} size="h4">
-                Published output
+                Results
               </Title>
               <Badge color={published ? "teal" : "gray"}>
-                {published ? "Available" : "Not published"}
+                {published ? "Available" : "No results yet"}
               </Badge>
             </Group>
             {published ? (
@@ -488,14 +488,14 @@ export function Runs({
               </>
             ) : (
               <Text size="sm" c="dimmed">
-                Nothing is published yet. Updating processes all configured periods.
+                There are no results yet. Updating processes all configured periods.
               </Text>
             )}
             <Text size="xs" c="dimmed" ff="monospace" style={{ overflowWrap: "anywhere" }}>
               {output?.output}
             </Text>
             <Text size="xs" c="dimmed">
-              The last published output stays available while an update is running.
+              The last results stay available while an update is running.
             </Text>
           </Stack>
         </Card>
@@ -542,7 +542,7 @@ export function Runs({
           <Text size="sm">{last.message || last.status}</Text>
           {last.error && <Text size="sm">{last.error}</Text>}
           <Text size="xs" mt="xs">
-            This execution has not replaced the published output.
+            This execution has not replaced the results.
           </Text>
           {last.status !== "complete" && (
             <Button
@@ -577,7 +577,7 @@ export function Runs({
                   </Badge>
                   {record.id === output?.run_id && (
                     <Badge size="sm" variant="outline">
-                      Published
+                      Results
                     </Badge>
                   )}
                 </Group>
@@ -611,7 +611,7 @@ export function Runs({
         onClose={() => setSelected(null)}
         title={
           viewed?.id === output?.run_id
-            ? `Published output · ${variant}`
+            ? `Results · ${variant}`
             : `Execution · ${viewed?.variant ?? ""}`
         }
         size="90%"

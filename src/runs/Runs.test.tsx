@@ -169,7 +169,7 @@ it("checks the selected saved configuration and invalidates the plan when execut
   );
   expect(screen.queryByLabelText("First period start")).toBeNull();
 });
-it("keeps a published output accessible when the check finds no changes", async () => {
+it("keeps the results accessible when the check finds no changes", async () => {
   const run: RunRecord = {
     id: "published",
     variant: "default",

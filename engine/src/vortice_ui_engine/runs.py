@@ -489,7 +489,7 @@ def start(p: StartRun) -> RunRecord:
             if cache and not Path(cache).resolve().is_relative_to(
                 (root / APP_DIR / "processing-cache" / p.variant).resolve()
             ):
-                raise ValueError("Published cache path is outside this configuration's cache")
+                raise ValueError("The results' cache path is outside this configuration's cache")
             record.options.update(
                 {
                     "settings": settings(root, p.variant),

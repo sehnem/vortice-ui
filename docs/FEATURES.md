@@ -29,7 +29,7 @@ What each part of the app does, in detail. The [README](../README.md) is the ove
   processing methods and QC tests. Copied variants retain their saved choices;
   opening an existing project does not replace its settings. The exact mapping,
   version scope and source differences are in [the defaults audit](../qa/PROCESSING_DEFAULTS.md).
-  **Process data** keeps one published cumulative output per configuration.
+  **Process data** keeps one cumulative set of results per configuration.
   Opening the tab checks for new or changed data and settings, then offers one
   **Update output** or **Rebuild output** button; there is nothing to press when
   the output is up to date.
@@ -39,7 +39,7 @@ What each part of the app does, in detail. The [README](../README.md) is the ove
   conservatively invalidate wider dependencies. Source changes are detected by
   size and modification time. Cross-period output QC is finalized over the whole
   cumulative series every time. Failed, cancelled or period-error executions do
-  not replace the last published output. Updates can resume after interruption.
+  not replace the last results. Updates can resume after interruption.
   `processed/<configuration>/current.json` identifies the current immutable
   revision; execution snapshots remain under `runs/` for provenance. Results and
   update history are accessible without creating another run window.
@@ -184,7 +184,7 @@ What each part of the app does, in detail. The [README](../README.md) is the ove
   head) is refused in the sensor form, with the missing values named. The one state
   allowed is a new system whose columns are still to be mapped; the run refuses
   to start until they are.
-- **Output charts:** **View output** opens the published output as charts. A time
+- **Output charts:** **View output** opens the results as charts. A time
   series per variable shows each period coloured by its quality flag (QC 0, 1, 2, with
   their shares), with an optional daily mean and a typical-range or full-range scale.
   The fingerprint lays days against time of day in one colour ramp (diverging for

@@ -190,7 +190,7 @@ try {
     await app.shot("j1-5-published");
     await app.noPageErrors();
   });
-  await run("J1.6: the published output opens as charts", async () => {
+  await run("J1.6: the results open as charts", async () => {
     const plots = () => app.js("return document.querySelectorAll('.u-over').length");
     await app.click("View output");
     await app.waitText("Time series");

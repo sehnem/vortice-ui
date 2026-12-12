@@ -95,7 +95,7 @@ def execute(root: Path, run_id: str, *, resume: bool = False) -> None:
             record.status = "cancelled" if result.summary.cancelled else "complete"
             if options.get("mode", "run") != "run" and result.summary.periods == 0:
                 record.status = "failed"
-                record.error = "No periods were produced; the published output was retained."
+                record.error = "No periods were produced; the previous results were kept."
             record.message = (
                 f"{result.summary.ok} periods OK, {result.summary.skipped} skipped, "
                 f"{result.summary.errors} errors"
@@ -123,7 +123,7 @@ def execute(root: Path, run_id: str, *, resume: bool = False) -> None:
                     publish(root, record)
                     record.status = "complete"
                 except Exception as e:
-                    record.status, record.error = "failed", f"Publishing output: {e}"
+                    record.status, record.error = "failed", f"Saving the results: {e}"
             save()
 
 
