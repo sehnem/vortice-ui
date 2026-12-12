@@ -95,9 +95,9 @@ jobs:
         with:
           name: vortice-${{ matrix.name }}
           path: |
-            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.AppImage
-            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.deb
-            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.dmg
-            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.exe
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            vortice-ui/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 14
