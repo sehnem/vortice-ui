@@ -18,23 +18,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 _VER = f"{sys.version_info.major}.{sys.version_info.minor}"
-_STDLIB_UNUSED = ("tkinter", "idlelib", "turtledemo", "ensurepip", "lib2to3", "test", "site-packages")
-
-# What the app never runs, relative to the copied interpreter (Unix layout, then Windows).
-# The shell starts python/bin/python3 (python/python.exe on Windows), so the other names
-# are dropped: copying with symlinks=False made each alias a full copy of the interpreter,
-# and libpython twice. The rest is Tcl/Tk (no GUI is used), pip, the 2to3/IDLE/pydoc
+# What the app never runs, relative to the copied interpreter. The shell starts
+# python/bin/python3 (python/python.exe on Windows), so the other names are dropped:
+# copying with symlinks=False made each alias a full copy of the interpreter, and
+# libpython twice. The rest is Tcl/Tk (no GUI is used), pip, the 2to3/IDLE/pydoc
 # scripts, headers and the stdlib packages nothing imports.
-PRUNE_PYTHON = (
+#
+# The layouts differ and the patterns must not cross: Windows and macOS paths are
+# case-insensitive, so a Unix pattern such as lib/thread* (Tcl's thread extension) would
+# match Windows' Lib/threading.py. Each platform gets only its own list.
+_STDLIB_UNUSED = ("tkinter", "idlelib", "turtledemo", "ensurepip", "lib2to3", "test", "site-packages")
+PRUNE_UNIX = (
     "bin/python", f"bin/python{_VER}", f"bin/python{_VER}-config", "bin/python3-config",
     "bin/2to3*", "bin/idle3*", "bin/pip*", "bin/pydoc3*",
-    f"lib/libpython{_VER}.so", "lib/libtcl*", "lib/libtk*", "lib/tcl*", "lib/tk*",
-    "lib/itcl*", "lib/thread*", "lib/pkgconfig", "include", "share",
+    f"lib/libpython{_VER}.so", "lib/libtcl*", "lib/libtk*", "lib/tcl[0-9]*", "lib/tk[0-9]*",
+    "lib/itcl[0-9]*", "lib/thread[0-9]*", "lib/pkgconfig", "include", "share",
     *(f"lib/python{_VER}/{name}" for name in _STDLIB_UNUSED),
     f"lib/python{_VER}/lib-dynload/_tkinter*", f"lib/python{_VER}/config-{_VER}-*",
-    *(f"Lib/{name}" for name in _STDLIB_UNUSED),
-    "tcl", "libs", "DLLs/_tkinter.pyd", "DLLs/tcl*.dll", "DLLs/tk*.dll",
 )
+PRUNE_WINDOWS = (
+    *(f"Lib/{name}" for name in _STDLIB_UNUSED),
+    "tcl", "libs", "include", "DLLs/_tkinter.pyd", "DLLs/tcl[0-9]*.dll", "DLLs/tk[0-9]*.dll",
+)
+PRUNE_PYTHON = PRUNE_WINDOWS if sys.platform == "win32" else PRUNE_UNIX
 # numpy ships its own test suites inside the wheel.
 PRUNE_SITE_PACKAGES = ("numpy/**/tests", "numpy/_core/include")
 
