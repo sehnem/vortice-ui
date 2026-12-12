@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it } from "vitest";
-import { collectHeaders, headerUnit, mappingDate, replaceMapping } from "./columnMapping";
+import { collectHeaders, headerUnit, mappingDate, replaceMapping } from "./mapColumns";
 import { effectiveState, type RecordValue } from "./stationState";
 
 it("takes the chosen stream's data boundary in the station clock", () => {

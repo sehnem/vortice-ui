@@ -1,0 +1,8 @@
+# One line ending everywhere: the formatters, the shell scripts and the lock files need LF,
+# also on Windows runners that would otherwise check files out as CRLF.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.parquet binary

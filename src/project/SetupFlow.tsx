@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Alert, Badge, Button, Group, Loader, Select, Stack, Text, Title } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import { type ColumnEvidence, collectHeaders } from "../configuration/columnMapping";
+import { type ColumnEvidence, collectHeaders } from "../configuration/mapColumns";
 import { Field, type FormContext, object, type Schema } from "../configuration/SchemaForm";
 import {
   applySensorMappings,

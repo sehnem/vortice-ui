@@ -2,7 +2,7 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { collectHeaders } from "./columnMapping";
+import { collectHeaders } from "./mapColumns";
 import type { FormContext } from "./SchemaForm";
 import { SensorMappingDialog } from "./SensorMappingDialog";
 import { effectiveState } from "./stationState";

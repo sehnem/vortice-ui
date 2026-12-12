@@ -27,7 +27,7 @@ import {
   headerUnitsConflict,
   mappingDate,
   replaceMapping,
-} from "./columnMapping";
+} from "./mapColumns";
 import { measurementName, roleLabel, withMeasurementName } from "./measurementNames";
 import { Field, type FormContext, object, type Value } from "./SchemaForm";
 import { SensorMappingDialog } from "./SensorMappingDialog";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it } from "vitest";
-import { collectHeaders } from "./columnMapping";
+import { collectHeaders } from "./mapColumns";
 import type { FormContext } from "./SchemaForm";
 import {
   applySensorMappings,

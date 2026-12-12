@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mappingDate } from "../configuration/columnMapping";
+import { mappingDate } from "../configuration/mapColumns";
 import { modelCatalog } from "../configuration/models";
 import { type FormContext, object } from "../configuration/SchemaForm";
 import type { SensorMeasurement } from "../configuration/sensorMapping";

@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import {
-  type ColumnEvidence,
-  headerUnit,
-  headerUnitsConflict,
-  replaceMapping,
-} from "./columnMapping";
+import { type ColumnEvidence, headerUnit, headerUnitsConflict, replaceMapping } from "./mapColumns";
 import { modelCatalog } from "./models";
 import { type FormContext, object } from "./SchemaForm";
 import {

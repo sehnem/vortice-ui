@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Alert, Autocomplete, Button, Group, Select, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import type { ColumnEvidence } from "../configuration/columnMapping";
+import type { ColumnEvidence } from "../configuration/mapColumns";
 import { roleLabel } from "../configuration/measurementNames";
 import type { FormContext } from "../configuration/SchemaForm";
 import {

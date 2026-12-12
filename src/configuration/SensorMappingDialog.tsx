@@ -14,7 +14,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import type { ColumnEvidence } from "./columnMapping";
+import type { ColumnEvidence } from "./mapColumns";
 import { roleLabel } from "./measurementNames";
 import { modelCatalog, modelOptions } from "./models";
 import { type FormContext, object } from "./SchemaForm";
