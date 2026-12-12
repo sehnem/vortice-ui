@@ -5,14 +5,17 @@ version = "0.1.0"
 description = "The vortice desktop app's engine: vortice's API over the sidecar's stdio"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
-# tob (tob-conversor) reads Campbell TOB1/TOB2/TOB3 binaries; always installed.
+# tob (tob-conversor) reads Campbell TOB1/TOB2/TOB3 binaries; always installed. Only its
+# Polars engine is used, so its pandas, PyArrow and DuckDB extras stay out of the bundle.
+# tzdata: the bundle carries its own time zone database; Windows has none.
 dependencies = [
     "vortice",
     "tob",
     "pydantic>=2.7",
-    "polars>=1.0",
+    "polars>=1.3",
     "tomlkit>=0.13",
     "psutil>=7",
+    "tzdata>=2024.1",
 ]
 
 [project.scripts]
