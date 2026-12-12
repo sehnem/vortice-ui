@@ -22,7 +22,7 @@ The detail of each part is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Install
 
-Installers for Linux (AppImage, `.deb`), macOS (`.dmg`) and Windows (setup `.exe`) are
+Installers for Linux (AppImage, `.deb`), macOS on Apple silicon (`.dmg`) and Windows (setup `.exe`) are
 attached to each [release](https://github.com/sehnem/vortice-ui/releases). They are not
 signed or notarized yet, so macOS and Windows warn on first launch.
 
@@ -73,7 +73,7 @@ platform is built on its own runner.
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every push and pull request | webview, engine and shell checks; on `main` and by hand also the installers |
-| `installers.yml` | called by the other two | Linux x64 and arm64, macOS arm64 and x64, Windows x64 |
+| `installers.yml` | called by the other two | Linux x64 and arm64, macOS arm64, Windows x64 |
 | `release.yml` | a `v*` tag | checks the tag against the app's version, builds every platform and opens a draft release with the installers and `SHA256SUMS` |
 
 To build only some installers by hand, run `ci.yml` from the Actions tab and name them in
