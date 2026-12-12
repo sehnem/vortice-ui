@@ -17,6 +17,41 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+_VER = f"{sys.version_info.major}.{sys.version_info.minor}"
+_STDLIB_UNUSED = ("tkinter", "idlelib", "turtledemo", "ensurepip", "lib2to3", "test", "site-packages")
+
+# What the app never runs, relative to the copied interpreter (Unix layout, then Windows).
+# The shell starts python/bin/python3 (python/python.exe on Windows), so the other names
+# are dropped: copying with symlinks=False made each alias a full copy of the interpreter,
+# and libpython twice. The rest is Tcl/Tk (no GUI is used), pip, the 2to3/IDLE/pydoc
+# scripts, headers and the stdlib packages nothing imports.
+PRUNE_PYTHON = (
+    "bin/python", f"bin/python{_VER}", f"bin/python{_VER}-config", "bin/python3-config",
+    "bin/2to3*", "bin/idle3*", "bin/pip*", "bin/pydoc3*",
+    f"lib/libpython{_VER}.so", "lib/libtcl*", "lib/libtk*", "lib/tcl*", "lib/tk*",
+    "lib/itcl*", "lib/thread*", "lib/pkgconfig", "include", "share",
+    *(f"lib/python{_VER}/{name}" for name in _STDLIB_UNUSED),
+    f"lib/python{_VER}/lib-dynload/_tkinter*", f"lib/python{_VER}/config-{_VER}-*",
+    *(f"Lib/{name}" for name in _STDLIB_UNUSED),
+    "tcl", "libs", "DLLs/_tkinter.pyd", "DLLs/tcl*.dll", "DLLs/tk*.dll",
+)
+# numpy ships its own test suites inside the wheel.
+PRUNE_SITE_PACKAGES = ("numpy/**/tests", "numpy/_core/include")
+
+
+def prune(root: Path, patterns: tuple[str, ...]) -> int:
+    """Delete what the patterns match under root; return the bytes freed."""
+    freed = 0
+    for pattern in patterns:
+        for path in sorted(root.glob(pattern)):
+            if path.is_dir():
+                freed += sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+                shutil.rmtree(path)
+            elif path.exists():
+                freed += path.stat().st_size
+                path.unlink()
+    return freed
+
 
 def main() -> None:
     if sys.prefix == sys.base_prefix:
@@ -36,6 +71,8 @@ def main() -> None:
     shutil.copytree(base, runtime / "python", symlinks=False)
     shutil.copytree(packages, runtime / "site-packages", symlinks=False,
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    freed = prune(runtime / "python", PRUNE_PYTHON) + prune(runtime / "site-packages", PRUNE_SITE_PACKAGES)
+    print(f"Pruned {freed / 2**20:.0f} MiB the app never runs")
     manifest = {
         "python": sys.version,
         "platform": platform.platform(),

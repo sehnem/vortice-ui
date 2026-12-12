@@ -8,7 +8,7 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   envPrefix: ["VITE_", "TAURI_ENV_"],
-  build: { target: "es2022", sourcemap: true },
+  build: { target: "es2022" },
   test: {
     environment: "jsdom",
     setupFiles: ["src/test-setup.ts"],
